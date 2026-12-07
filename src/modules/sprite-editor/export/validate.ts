@@ -16,8 +16,8 @@ export function validateExport(items: ExportItem[], adapter: GameAdapter, custom
     const spec = specOf(adapter, custom, key);
     if (!spec) { issues.push({ level: 'error', key, message: `Clé inconnue « ${key} » : absente de l'adaptateur du jeu.` }); continue; }
     if (spec.kind === 'sheet') {
-      const w = adapter.sheetCols * spec.fw!, h = adapter.sheetRows * spec.fh!;
-      if (it.width !== w || it.height !== h) issues.push({ level: 'error', key, message: `Dimensions ${it.width}×${it.height} au lieu de ${w}×${h} (${adapter.sheetCols}×${adapter.sheetRows} frames de ${spec.fw}×${spec.fh}).` });
+      const L = spec.layout ?? adapter.layout, w = L.cols * spec.fw!, h = L.rows * spec.fh!;
+      if (it.width !== w || it.height !== h) issues.push({ level: 'error', key, message: `Dimensions ${it.width}×${it.height} au lieu de ${w}×${h} (${L.cols}×${L.rows} frames de ${spec.fw}×${spec.fh}).` });
       if (it.allEmpty) issues.push({ level: 'warning', key, message: 'La sheet est entièrement transparente.' });
       else for (const a of it.emptyAnims) issues.push({ level: 'warning', key, message: `Animation « ${a} » vide : le jeu affichera du vide pendant cette animation.` });
     } else {

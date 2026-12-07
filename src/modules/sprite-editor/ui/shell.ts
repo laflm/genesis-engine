@@ -6,6 +6,7 @@ import { openExportDialog, openProjectDialog } from '../export/ui';
 import { importFiles, pickAndImport } from '../import/ui';
 import { createLayersPanel } from '../layers/panel';
 import { createPicker } from '../palette/picker';
+import { openThemePalette } from '../palette/theme';
 import { createPreview } from '../preview/preview';
 import { openTestGame } from '../preview/testgame';
 import { session } from '../session';
@@ -40,7 +41,8 @@ function buildShellInner(host: HTMLElement): void {
   const panelBtn = h('button', { class: 'btn icon panel-toggle', 'aria-label': 'Panneaux', onclick: () => side.classList.toggle('open') }, '☰');
   top.append(h('span', { class: 'brand' }, `GENESIS · ${adapter.name}`), modes, assetBtn, undo, redo,
     h('button', { class: 'btn', onclick: () => void pickAndImport() }, '⬆ Importer'), h('button', { class: 'btn', onclick: openExportDialog }, '⬇ Exporter'),
-    h('button', { class: 'btn', onclick: () => void openTestGame() }, '▶ Tester'), h('button', { class: 'btn', onclick: openProjectDialog }, '📁'), panelBtn);
+    h('button', { class: 'btn', onclick: () => void openTestGame() }, '▶ Tester'), h('button', { class: 'btn', onclick: openProjectDialog }, '📁'),
+    ...(Object.keys(adapter.palette ?? {}).length ? [h('button', { class: 'btn', 'aria-label': 'Palette du jeu', onclick: openThemePalette }, '🎨')] : []), panelBtn);
 
   const renderModes = (): void => {
     modes.replaceChildren(...CONFIG.modes.map((m) => h('button', { class: `btn tab${m.id === session.mode ? ' active' : ''}`, onclick: () => setMode(m.id) }, m.label)));

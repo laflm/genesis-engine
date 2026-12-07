@@ -1,7 +1,7 @@
 import type { AssetSpec, GameAdapter } from '../../../shared/types';
 import { cloneCanvas, ctxOf, makeCanvas } from '../canvas/pixels';
 import { cellRect, createAsset, newLayer, SPRITE_ANIM, type Asset, type Frame } from '../model';
-import { expectedSheetSize, type FitMode } from './fitPlan';
+import { expectedSheetSize, frameCells, type FitMode } from './fitPlan';
 import { detectBackground, removeBackground, type RGB } from './bgremove';
 
 export interface FitOptions { mode: FitMode; smooth: boolean; singleTarget?: { anim: string; index: number } }
@@ -35,29 +35,31 @@ export function renderSheetFit(src: HTMLCanvasElement, spec: AssetSpec, adapter:
     case 'reslice': {
       const cols = Math.floor(src.width / fw), rows = Math.floor(src.height / fh);
       let missing = 0;
-      for (const d of Object.values(adapter.anims)) for (let i = 0; i < d.frames; i++) {
-        if (d.row < rows && i < cols) g.drawImage(src, i * fw, d.row * fh, fw, fh, i * fw, d.row * fh, fw, fh); else missing++;
+      for (const c of frameCells(spec, adapter)) {
+        if (c.row < rows && c.col < cols) g.drawImage(src, c.col * fw, c.row * fh, fw, fh, c.col * fw, c.row * fh, fw, fh); else missing++;
       }
       notes.push(`redécoupage ${cols}×${rows} frames`);
       if (missing) notes.push(`${missing} frame(s) absente(s) de l'image (laissées vides)`);
       break;
     }
     case 'crop-pad': {
-      const cw = Math.floor(src.width / adapter.sheetCols), ch = Math.floor(src.height / adapter.sheetRows);
+      const L = spec.layout ?? adapter.layout;
+      const cw = Math.floor(src.width / L.cols), ch = Math.floor(src.height / L.rows);
       const sax = cw / 2, say = ch - (fh - ay); // ancre supposée : milieu, même marge basse que dans le jeu
-      for (const d of Object.values(adapter.anims)) for (let i = 0; i < d.frames; i++) {
-        g.save(); clipCell(i * fw, d.row * fh);
-        g.drawImage(src, i * cw, d.row * ch, cw, ch, i * fw + ax - sax, d.row * fh + ay - say, cw, ch);
+      for (const c of frameCells(spec, adapter)) {
+        g.save(); clipCell(c.col * fw, c.row * fh);
+        g.drawImage(src, c.col * cw, c.row * ch, cw, ch, c.col * fw + ax - sax, c.row * fh + ay - say, cw, ch);
         g.restore();
       }
       notes.push(`recadrage de cellules ${cw}×${ch} vers ${fw}×${fh}, pieds alignés sur l'ancre (${ax},${ay})`);
       break;
     }
     case 'single-frame': {
-      const t = o.singleTarget ?? { anim: 'idle', index: 0 };
-      const d = adapter.anims[t.anim] ?? adapter.anims.idle!;
+      const L = spec.layout ?? adapter.layout, first = Object.keys(L.anims)[0]!;
+      const t = o.singleTarget ?? { anim: L.anims.idle ? 'idle' : first, index: 0 };
+      const cell = (L.anims[t.anim] ?? L.anims[first]!).cells[t.index] ?? L.anims[first]!.cells[0]!;
       const s = Math.min(1, fw / src.width, fh / src.height);
-      const x0 = t.index * fw, y0 = d.row * fh;
+      const x0 = cell.col * fw, y0 = cell.row * fh;
       g.save(); clipCell(x0, y0);
       g.drawImage(src, x0 + ax - (src.width * s) / 2, y0 + ay - src.height * s, src.width * s, src.height * s);
       g.restore();

@@ -8,7 +8,8 @@ import { adapter } from './helpers';
 
 describe('adaptateur Black Boy Go!', () => {
   it('reprend SHEETDIM / ANIMS / LAYER du jeu', () => {
-    assert.deepEqual(adapter.spec('hero'), { key: 'hero', kind: 'sheet', group: 'skin', label: 'Héros (joueur)', fileName: 'hero.png', packSection: 'sheets', fw: 260, fh: 200, ax: 130, ay: 180 });
+    const { layout, ...hero } = adapter.spec('hero')!; assert.ok(layout);
+    assert.deepEqual(hero, { key: 'hero', kind: 'sheet', group: 'skin', label: 'Héros (joueur)', fileName: 'hero.png', packSection: 'sheets', fw: 260, fh: 200, ax: 130, ay: 180 });
     assert.equal(adapter.spec('robot')?.fw, 160);
     assert.equal(adapter.spec('boss')?.ay, 235);
     assert.equal(adapter.sheetCols, 6);

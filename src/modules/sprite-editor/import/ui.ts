@@ -24,6 +24,10 @@ export async function importFiles(files: File[]): Promise<void> {
   const raw = await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
   const ci = await collectImport(raw);
   if (ci.pack) session.project.basePack = { sheets: { ...session.project.basePack?.sheets, ...ci.pack.sheets }, sprites: { ...session.project.basePack?.sprites, ...ci.pack.sprites } };
+  if (ci.gpack) {
+    session.project.basePackGenesis = { format: 'genesis-pack', version: 1, ...(ci.gpack.game ? { game: ci.gpack.game } : {}), palette: { ...session.project.basePackGenesis?.palette, ...ci.gpack.palette }, sprites: { ...session.project.basePackGenesis?.sprites, ...ci.gpack.sprites } };
+    for (const [k, v] of Object.entries(ci.gpack.palette ?? {})) if (session.adapter.palette?.[k] !== undefined && /^#[0-9a-f]{6}$/i.test(v)) session.project.palette[k] = v.toLowerCase(); else ci.warnings.push(`palette.${k} ignorée (inconnue de ce jeu ou couleur invalide).`);
+  }
   const matches = matchEntries(ci.entries, session.adapter, ci.packMap, session.project.customSkins.map((s) => s.key));
   const rows: Row[] = [];
   for (const m of matches) {

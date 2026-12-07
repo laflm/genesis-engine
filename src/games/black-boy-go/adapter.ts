@@ -55,4 +55,15 @@ export const blackBoyGo: AdapterData = {
   },
   validation: { keyPattern: /^[a-z0-9_]+$/, maxFileBytes: 2_000_000 },
   testGameUrl: 'game/index.html',
+  exportDocs: {
+    codeFile: 'index.html',
+    repoRootMarker: 'index.html',
+    noPatch: ['AUCUNE modification du code du jeu n\'est nécessaire pour ces fichiers.',
+      'Le jeu lit déjà sprites/pack.json et remplace les visuels dessinés par ces PNG.'],
+    newSkinIntro: (n) => [`${n} nouveau(x) skin(s) : ajoute ces lignes dans la constante SHEETDIM du index.html du jeu,`,
+      'sinon le jeu utilisera les dimensions du héros et découpera mal la sheet :'],
+    newSkinLine: (s) => `    ${s.key}:{fw:${s.fw},fh:${s.fh},ax:${s.ax},ay:${s.ay}},`,
+    newSkinOutro: ['Puis, pour qu\'un ennemi/PNJ utilise ce skin : skin:\'<clé>\' dans son entrée (ENEMY, LEVELS…).',
+      'Les skins sans entrée dans SKINS (dessin en code) n\'ont pas de repli : fournis alors toutes les animations.'],
+  },
 };

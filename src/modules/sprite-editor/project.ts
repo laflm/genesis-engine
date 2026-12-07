@@ -1,4 +1,4 @@
-import type { AssetSpec, GameAdapter, PackJson, SkinDef } from '../../shared/types';
+import type { AssetSpec, GameAdapter, GenesisPackJson, PackJson, SkinDef } from '../../shared/types';
 import { createAsset, type Asset } from './model';
 import { customSkinSpec, specOf } from './specs';
 
@@ -7,6 +7,12 @@ export class Project {
   assets = new Map<string, Asset>();
   customSkins: SkinDef[] = [];
   basePack: PackJson | undefined;
+  /** Imported pack.json in the genesis-pack format (merged on export). */
+  basePackGenesis: GenesisPackJson | undefined;
+  /** Theme colour overrides chosen in the palette editor (name -> #rrggbb). */
+  palette: Record<string, string> = {};
+  /** Keys of a saved project whose frame layout no longer matches the adapter (game updated): not loaded. */
+  dropped: string[] = [];
   name = 'projet';
   constructor(public adapter: GameAdapter) {}
 
@@ -26,6 +32,6 @@ export class Project {
   addCustomSkin(def: SkinDef): AssetSpec {
     if (this.adapter.spec(def.key) || this.customSkins.some((s) => s.key === def.key)) throw new Error(`La clé « ${def.key} » existe déjà.`);
     this.customSkins.push(def);
-    return customSkinSpec(def);
+    return customSkinSpec(def, this.adapter.layout);
   }
 }

@@ -12,6 +12,7 @@
     "test": "tsx --test tests/*.test.ts",
     "build:local": "node scripts/build-local.mjs",
     "bot": "python3 tests/bot/e2e.py",
+    "bot:shin": "python3 tests/bot/e2e_shin.py",
     "extract:items": "node scripts/extract-items.mjs"
   },
   "devDependencies": {

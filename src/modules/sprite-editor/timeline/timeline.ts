@@ -22,11 +22,12 @@ export function createTimeline(host: HTMLElement): void {
     onion.classList.toggle('on', session.onion); orig.classList.toggle('on', session.showOriginal);
     if (!a) return;
     if (!a.spec.kind.startsWith('sheet')) { thumbs.append(h('span', { class: 'hint' }, 'Image unique (pas d\'animation).')); return; }
-    for (const [name, d] of Object.entries(session.adapter.anims)) tabs.append(h('button', { class: `btn tab${name === session.anim ? ' active' : ''}`, onclick: () => session.setAnim(name) }, `${name} · ${d.frames}`));
+    for (const [name, d] of Object.entries((a.spec.layout ?? session.adapter.layout).anims)) tabs.append(h('button', { class: `btn tab${name === session.anim ? ' active' : ''}`, onclick: () => session.setAnim(name) }, `${name} · ${d.cells.length}`));
     session.frames.forEach((f, i) => {
       const c = flattenFrame(f, a.w, a.h); c.className = 'frame-thumb';
       thumbs.append(h('button', { class: `fthumb${i === session.frameIdx ? ' active' : ''}`, 'aria-label': `Frame ${i + 1}`, onclick: () => session.setFrame(i) }, c, h('span', {}, String(i + 1))));
     });
+    if (a.spec.notes) thumbs.append(h('span', { class: 'hint asset-notes' }, `${a.spec.notes}${a.spec.worldSize ? ` · In game: ${a.spec.worldSize[0]} × ${a.spec.worldSize[1]} m` : ''}`));
   };
   host.append(tabs, thumbs, actions);
   for (const e of ['frame:changed', 'asset:selected', 'history:changed', 'layers:changed'] as const) bus.on(e, render);

@@ -14,7 +14,8 @@ export interface FitDiagnosis {
 
 /** Dimensions attendues d'une sheet : colonnes max × fw, lignes d'animation × fh. */
 export function expectedSheetSize(spec: AssetSpec, adapter: GameAdapter): { w: number; h: number } {
-  return { w: adapter.sheetCols * (spec.fw ?? 0), h: adapter.sheetRows * (spec.fh ?? 0) };
+  const L = spec.layout ?? adapter.layout;
+  return { w: L.cols * (spec.fw ?? 0), h: L.rows * (spec.fh ?? 0) };
 }
 
 /** Compare une image importée aux dimensions du jeu et propose des corrections (jamais de refus silencieux). */
@@ -27,8 +28,9 @@ export function diagnose(spec: AssetSpec, adapter: GameAdapter, w: number, h: nu
     const options: FitOption[] = [];
     const gridOk = w % fw === 0 && h % fh === 0;
     if (gridOk) options.push({ mode: 'reslice', label: 'Redécouper par taille de frame', detail: `Grille de ${w / fw}×${h / fh} frames de ${fw}×${fh} : chaque ligne = une animation.` });
-    const cw = Math.floor(w / adapter.sheetCols), ch = Math.floor(h / adapter.sheetRows);
-    options.push({ mode: 'crop-pad', label: 'Recadrer / ajouter des marges (ancre aux pieds)', detail: `Découpe en ${adapter.sheetCols}×${adapter.sheetRows} cellules de ${cw}×${ch}, recadrées à ${fw}×${fh} avec alignement sur l'ancre (${spec.ax},${spec.ay}).` });
+    const L = spec.layout ?? adapter.layout;
+    const cw = Math.floor(w / L.cols), ch = Math.floor(h / L.rows);
+    options.push({ mode: 'crop-pad', label: 'Recadrer / ajouter des marges (ancre aux pieds)', detail: `Découpe en ${L.cols}×${L.rows} cellules de ${cw}×${ch}, recadrées à ${fw}×${fh} avec alignement sur l'ancre (${spec.ax},${spec.ay}).` });
     options.push({ mode: 'scale', label: 'Mettre à l\'échelle', detail: `Étire toute l'image vers ${exp.w}×${exp.h}.` });
     options.push({ mode: 'single-frame', label: 'Image unique → une frame', detail: `Place l'image entière dans une frame (${fw}×${fh}), pieds sur l'ancre ; à ajuster avec l'outil Déplacer.` });
     const single = w <= fw && h <= fh;
@@ -37,7 +39,7 @@ export function diagnose(spec: AssetSpec, adapter: GameAdapter, w: number, h: nu
     const recommended: FitMode = single ? 'single-frame' : sameRatio ? 'scale' : gridOk ? 'reslice' : 'crop-pad';
     return {
       ok: false, expected: exp, actual,
-      message: `Dimensions attendues ${exp.w}×${exp.h} (${adapter.sheetCols}×${adapter.sheetRows} frames de ${fw}×${fh}), reçu ${w}×${h}.`,
+      message: `Dimensions attendues ${exp.w}×${exp.h} (${L.cols}×${L.rows} frames de ${fw}×${fh}), reçu ${w}×${h}.`,
       options, recommended,
     };
   }
@@ -59,9 +61,9 @@ export function diagnose(spec: AssetSpec, adapter: GameAdapter, w: number, h: nu
   };
 }
 
-/** Retourne la liste (anim, frame) à produire pour une sheet. */
-export function frameCells(adapter: GameAdapter): Array<{ anim: string; row: number; index: number }> {
-  const out: Array<{ anim: string; row: number; index: number }> = [];
-  for (const [anim, d] of Object.entries(adapter.anims)) for (let i = 0; i < d.frames; i++) out.push({ anim, row: d.row, index: i });
+/** Cells to produce for a sheet: (animation, frame index, grid position). */
+export function frameCells(spec: AssetSpec, adapter: GameAdapter): Array<{ anim: string; row: number; col: number; index: number }> {
+  const out: Array<{ anim: string; row: number; col: number; index: number }> = [];
+  for (const [anim, d] of Object.entries((spec.layout ?? adapter.layout).anims)) d.cells.forEach((c, index) => out.push({ anim, row: c.row, col: c.col, index }));
   return out;
 }

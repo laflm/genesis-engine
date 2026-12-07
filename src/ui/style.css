@@ -99,3 +99,10 @@ input[type=text],input[type=search],input[type=number],select{min-height:var(--t
 /* Hauteur FIXE : changer d'outil ne fait plus bouger ni redimensionner la zone de dessin (le surplus défile). */
 .settings{height:calc(2 * var(--touch) + 24px);overflow-y:auto;align-content:flex-start}
 .settings.opts-only>:not(.tool-options){display:none}
+.theme-list{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
+.theme-row{display:flex;gap:8px;align-items:center;min-height:var(--touch)}
+.theme-row input[type=color]{width:44px;height:44px;padding:0;border:0;background:none}
+.theme-row code{flex:1;color:var(--mut);font-size:12px}
+.asset-notes{align-self:center;max-width:420px}
+.start-actions{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.wide-input{width:100%;min-height:var(--touch)}

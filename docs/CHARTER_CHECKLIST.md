@@ -1,0 +1,21 @@
+# Charter checklist (GENESIS ARCADE) applied to GENESIS Engine
+
+Source of truth: `claude/charte-genesis-arcade.md` in the GENESIS ARCADE project. Platform for the Engine: iPad Pro first (Apple Pencil), then PC and mobile.
+
+| Rule | How GENESIS Engine follows it | Where |
+|---|---|---|
+| Each game gets an Engine adapter and keeps it up to date at every step (charter 7 and 10.5) | The game's `genesis/adapter.json` is read by Engine (import button, or bundled file + 3-line adapter); classic adapters still possible | `src/engine/manifest-adapter.ts`, `src/games/<game>/`, GUIDE section 11, `docs/ADAPTER_JSON.md` |
+| Assets replaceable without code (pack contract) | Export = `<exportDir>/pack.json` + PNG; PATCH_NOTES lists any manual code change | `export/` module, `exportDocs` in the adapter |
+| Modular code, movable features | One responsibility per file; tools/brushes/importers/targets are plugins; no cycles | GUIDE sections 3 to 5, 10, 12 |
+| Everything tunable is centralised | `src/config/index.ts` (Engine) and the adapter (game facts) | GUIDE section 1 |
+| Step-by-step modification guide, updated each evolution | `docs/GUIDE_MODIFICATIONS.md` | this folder |
+| Lower-case file names, no spaces | Export validation + tests | `export/validate.ts` |
+| Code and technical docs in English | New files are in English. Older Engine files still contain French comments and a French UI (the Engine UI language is not covered by the 5-language rule, which targets the games). Migration to English comments is NOT done yet | see report |
+| Quality gate at each delivery | typecheck, unit tests, local build, Playwright bots, then deliver with an honest list of what was and was not verified | package.json scripts |
+
+## Delivery checklist
+1. `npm run typecheck`
+2. `npm test` (Node only, no Python needed: CI runs it)
+3. `npm run build:local`
+4. `npm run bot` (Black Boy Go!) and `npm run bot:shin` (Shin Cao Runners)
+5. Update the GUIDE and this file, zip, deliver.

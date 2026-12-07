@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>mock game</title>
+<!-- Minimal stand-in for a game that reads ?pack=<url of pack.json> (same logic as Shin Cao Runners' pack-loader). Used by tests/bot/e2e_shin.py. -->
+<body>loading</body>
+<script>
+(async () => {
+  const p = new URLSearchParams(location.search).get('pack');
+  const m = await (await fetch(p, { cache: 'no-cache' })).json();
+  const out = { format: m.format, palette: m.palette, sprites: {} };
+  for (const [k, e] of Object.entries(m.sprites || {})) {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error(k)); img.src = new URL(e.file, p).href; });
+    out.sprites[k] = [img.naturalWidth, img.naturalHeight, e.frameWidth, e.frameHeight];
+  }
+  window.__pack = out; document.body.textContent = 'loaded ' + Object.keys(out.sprites).length;
+})().catch((e) => { window.__err = String(e); document.body.textContent = 'error ' + e; });
+</script>

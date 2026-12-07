@@ -26,7 +26,8 @@ export const newFrame = (w: number, h: number): Frame => ({ layers: [newLayer(w,
 export function createAsset(spec: AssetSpec, adapter: GameAdapter, status: AssetStatus, size?: { w: number; h: number }): Asset {
   if (spec.kind === 'sheet') {
     const anims: Record<string, Frame[]> = {};
-    for (const [a, d] of Object.entries(adapter.anims)) anims[a] = Array.from({ length: d.frames }, () => newFrame(spec.fw!, spec.fh!));
+    const layout = spec.layout ?? adapter.layout;
+    for (const [a, d] of Object.entries(layout.anims)) anims[a] = Array.from({ length: d.cells.length }, () => newFrame(spec.fw!, spec.fh!));
     return { key: spec.key, spec, w: spec.fw!, h: spec.fh!, anims, original: null, status };
   }
   const s = size ?? spec.recommended ?? { w: 64, h: 64 };
@@ -38,8 +39,8 @@ export const animNames = (a: Asset): string[] => Object.keys(a.anims);
 /** Rectangle d'une frame dans la sheet à plat. */
 export function cellRect(a: Asset, adapter: GameAdapter, anim: string, idx: number): { x: number; y: number; w: number; h: number } {
   if (a.spec.kind !== 'sheet') return { x: 0, y: 0, w: a.w, h: a.h };
-  const d = adapter.anims[anim]!;
-  return { x: idx * a.w, y: d.row * a.h, w: a.w, h: a.h };
+  const cell = (a.spec.layout ?? adapter.layout).anims[anim]!.cells[idx]!;
+  return { x: cell.col * a.w, y: cell.row * a.h, w: a.w, h: a.h };
 }
 
 /** Image flottante insérée juste après un calque (outil Transformer) : dessinée avec l'opacité et le mode du calque. */
@@ -72,7 +73,7 @@ export function flattenFrame(f: Frame, w: number, h: number, floating?: Floating
 /** Sheet complète à plat (taille attendue par le jeu). */
 export function flattenAsset(a: Asset, adapter: GameAdapter): HTMLCanvasElement {
   if (a.spec.kind !== 'sheet') return flattenFrame(a.anims[SPRITE_ANIM]![0]!, a.w, a.h);
-  const out = makeCanvas(adapter.sheetCols * a.w, adapter.sheetRows * a.h);
+  const L = a.spec.layout ?? adapter.layout, out = makeCanvas(L.cols * a.w, L.rows * a.h);
   const g = ctxOf(out);
   for (const [anim, frames] of Object.entries(a.anims)) frames.forEach((f, i) => { const r = cellRect(a, adapter, anim, i); drawFrame(g, f, a.w, a.h, 1, r.x, r.y); });
   return out;

@@ -1,4 +1,4 @@
-# GENESIS Engine — v1 (Sprite Editor pour *Black Boy Go!*)
+# GENESIS Engine — v1 (Sprite Editor ; jeux : *Black Boy Go!*, *Shin Cao Runners*)
 
 Suite d'outils web pour **modifier** des jeux existants. Au démarrage on choisit un jeu ; l'outil se configure
 grâce à l'**adaptateur** de ce jeu (`src/games/<jeu>/adapter.ts`). La v1 contient le **Sprite Editor** ;
@@ -36,3 +36,13 @@ Clavier : Ctrl+Z / Ctrl+Maj+Z, B pinceau, E gomme, G remplir, I pipette, V dépl
 ## Documentation
 - `docs/GUIDE_MODIFICATIONS.md` : où et comment modifier chaque fonctionnalité (avec exemples).
 - `PATCH_NOTES.txt` / `README_UPLOAD.txt` : générés dans chaque export.
+
+
+## Jeux enregistrés (règle du projet : un adaptateur par jeu, tenu à jour à chaque étape du jeu)
+- `black-boy-go` : adaptateur classique (sheets à lignes, items lus dans le jeu).
+- `shin-cao-runners` : adaptateur = le `genesis/adapter.json` du jeu (étape 3 : 15 sprites en bandes, palette de 19 couleurs). Export : `public/assets/pack/pack.json` (+ PNG).
+  Nouvelle étape du jeu : « Importer un adaptateur (adapter.json) » sur l'écran de démarrage, ou remplacer `src/games/shin-cao-runners/adapter.json`.
+  Limite connue : calques du personnage (étape 5 du jeu) pas encore gérés.
+  « ▶ Tester » : demande une fois l'adresse du jeu, l'ouvre dans une fenêtre avec `?pack=` pointant vers ton travail en cours (rien à téléverser). Même domaine que Engine (même compte GitHub Pages) = pas de limite ; autre domaine = pack de 60 Ko max.
+Ajouter un jeu : `docs/GUIDE_MODIFICATIONS.md` section 11. Format de l'adaptateur : `docs/ADAPTER_JSON.md`. Règles de la charte : `docs/CHARTER_CHECKLIST.md`.
+Tests : `npm test` · bots : `npm run bot` (Black Boy Go!), `npm run bot:shin` (Shin Cao Runners).

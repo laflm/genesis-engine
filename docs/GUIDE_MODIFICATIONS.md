@@ -200,13 +200,39 @@ L'export passe par l'interface `ExportTarget` (`src/shared/types.ts`).
 2. Importe-le dans `export/ui.ts` et remplace `getTarget('zip')` par `getTarget('github')` (ou ajoute un choix dans la fenêtre d'export).
 Le plan d'export (`planExport`) et la validation ne changent pas.
 
-## 11. Ajouter un jeu
+## 11. Ajouter un jeu (étape 5 du cycle de vie de la charte GENESIS ARCADE)
 
-1. Copie `src/games/black-boy-go/` vers `src/games/mon-jeu/` et édite `adapter.ts` : skins, animations (`anims`), `layerOrder`,
-   `slots`, `fixedSprites`, `exportDir`, et les deux fonctions `selectAnimation` / `frameFor` (copie de la logique du jeu).
-2. Dans `src/games/index.ts`, ajoute `registerAdapter(monJeu);` (+ l'import).
-3. L'écran de démarrage propose le nouveau jeu. **Le noyau et les outils ne sont pas modifiés.**
-Si les items viennent d'un fichier du jeu, duplique `scripts/extract-items.mjs`.
+Règle du projet : **chaque jeu fournit son `genesis/adapter.json` et le tient à jour à chaque étape** ; GENESIS Engine le lit (charte, section 7).
+Deux façons de décrire un jeu, au choix :
+
+### 11a. Le jeu publie un `genesis/adapter.json` (cas de Shin Cao Runners) : RIEN à coder
+1. Sur l'écran de démarrage, **« Importer un adaptateur (adapter.json) »**, choisis le fichier. Le jeu apparaît (ou est REMPLACÉ s'il existe déjà : c'est ainsi qu'on récupère l'étape suivante du jeu sans reconstruire Engine). Les avertissements (ex. `layers` pas encore géré) s'affichent.
+2. Pour l'embarquer dans le build : copie le fichier dans `src/games/<jeu>/adapter.json` et crée `adapter.ts` de 3 lignes (modèle : `src/games/shin-cao-runners/adapter.ts`), puis ajoute UNE ligne dans `src/games/index.ts`.
+3. Mettre à jour après une étape du jeu : remplace `src/games/<jeu>/adapter.json` (ou ré-importe-le), lance `npm test`, `npm run bot:shin`.
+Format lu : `docs/ADAPTER_JSON.md`.
+
+### 11a-bis. Exemple : ajouter un sprite au catalogue d'un jeu
+Dans le jeu (`src/config/assets.ts`) puis `npm run genesis` côté jeu → nouveau `adapter.json` → import dans Engine. Aucune modification d'Engine.
+
+### 11a-ter. Palette
+Si l'adaptateur a une section `palette`, le bouton 🎨 ouvre l'éditeur (`src/modules/sprite-editor/palette/theme.ts`). Seules les couleurs CHANGÉES sont écrites dans `pack.json > palette`.
+
+### 11d. Le jeu n'a pas d'adaptateur JSON (cas de Black Boy Go!, sheets à lignes)
+1. Copie `src/games/black-boy-go/` vers `src/games/<jeu>/` et édite `adapter.ts` : `id`, `name`, `exportDir`, `anims` (une LIGNE par animation), `layerOrder` + `slots`, `skins` (taille de frame + ancre aux pieds), `playerSkin`, `fixedSprites`, `iconSize`, `selectAnimation` / `frameFor` (copie de la logique du jeu), `exportDocs`.
+2. Items : `items.generated.json` extrait du jeu (`scripts/extract-items.mjs`) ou liste écrite à la main.
+3. Ajoute UNE ligne dans `src/games/index.ts`. Le noyau et les outils ne sont pas modifiés.
+
+### Dans les deux cas
+- Tests : copie `tests/manifest.test.ts` (adaptateur JSON) ou `tests/adapter.test.ts` (classique). Bot : copie `tests/bot/e2e_shin.py`.
+- Mets à jour ce guide et `docs/CHARTER_CHECKLIST.md`.
+
+### 11b. Change the preview poses of a game
+The preview builds ONE pose button per animation of the SELECTED sprite (`spec.layout.anims`, `preview/preview.ts`, function `poseState`); strip games have different animations per sprite.
+Your `selectAnimation(state)` receives `state.name` = the requested animation. Example: to add a `wall_run` animation to Shin Cao Runners,
+add `wall_run: { row: 7, frames: 4, fps: 12 }` in `anims`; the button appears, nothing else to touch.
+
+### 11c. Change the wording of PATCH_NOTES / README_UPLOAD for a game
+Edit `exportDocs` in the adapter (`codeFile`, `repoRootMarker`, `noPatch`, `newSkinIntro`, `newSkinLine`, `newSkinOutro`).
 
 ## 12. Brancher un nouvel outil (Level Editor, HUD, sons)
 
@@ -272,3 +298,24 @@ Fichiers : `canvas/viewMath.ts` (maths pures et testées), `canvas/view.ts` (ren
 - **Nettoyage** : l'interface est reconstruite à l'ouverture d'un projet. Tout écouteur global doit passer par `listen(window, …)` ; tout abonnement par `bus.on(...)` ; toute boucle d'animation doit s'arrêter avec `registerDisposer(() => { alive = false; })` (`core/events.ts`). Sinon les raccourcis se déclenchent en double (un Ctrl+Z annulerait plusieurs actions).
 - **Barre de réglages à hauteur fixe** (`.settings` dans `style.css`) : changer d'outil ne doit jamais redimensionner la zone de dessin. Un outil avec beaucoup d'options met `hideBrushSettings: true` pour masquer taille/couleur/pinceau.
 - **PNG** : `canvasToPng` utilise l'encodeur maison `core/png.ts` (et un cache par contenu), pas `canvas.toBlob`, qui devient très lent (~1 s par image) quand la page anime en continu. Ne remets pas `toBlob`.
+
+## 20. Project rules (charter GENESIS ARCADE) : where each rule lives
+
+See `docs/CHARTER_CHECKLIST.md` for the full checklist applied at every delivery. Short version:
+- one adapter per game, registered in `src/games/index.ts` (section 11);
+- every tunable value in `src/config/index.ts` (section 1); every game fact in its adapter;
+- assets replaceable without code: the export is always `<exportDir>/pack.json` + PNG (section 9);
+- each delivery: review, `npm run typecheck`, `npm test`, `npm run build:local`, `npm run bot` (Black Boy Go!), `npm run bot:shin` (Shin Cao Runners).
+
+## 21. Sprite layouts (classic sheets vs strips)
+
+Every sheet asset has `spec.layout` (`SheetLayout` in `src/shared/types.ts`): grid size + the cell of each frame of each animation.
+- Classic sheets (Black Boy Go!): one ROW per animation, built from `adapter.anims` by `classicLayout()` in `src/engine/adapter.ts`.
+- Strips (games with `genesis/adapter.json`): one row, animations list frame indexes, built by `src/engine/manifest-adapter.ts`.
+All code (model, import fit, validation, timeline, preview) reads `spec.layout`, never `adapter.anims` directly. To support a third layout, build a `SheetLayout` in a new adapter factory: nothing else changes.
+
+## 22. Projects saved before a game update
+If a saved project has a sprite whose frame layout no longer matches the game's adapter (frames added/removed), that sprite is NOT loaded and a message lists its key (`Project.dropped`). Re-import its PNG.
+
+## 23. « ▶ Tester » for games with an adapter.json
+First click asks the game address (stored in IndexedDB under `game-html:url:<game id>`); « Changer l'adresse » in the test window edits it. To change the limit for cross-domain packs edit `MAX_DATA_URL_PACK_BYTES` in `preview/testgame.ts`. The bot `tests/bot/e2e_shin.py` checks it against `tests/fixtures/mock-game/`.

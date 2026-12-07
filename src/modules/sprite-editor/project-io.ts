@@ -1,5 +1,5 @@
 import { readZip, writeZip, type ZipEntry } from '../../core/zip';
-import type { GameAdapter, PackJson, SkinDef } from '../../shared/types';
+import type { GameAdapter, GenesisPackJson, PackJson, SkinDef } from '../../shared/types';
 import { canvasToPng, decodeImage } from './canvas/pixels';
 import { bumpLayerId, createAsset, type Asset, type Frame, type Layer } from './model';
 import type { AssetStatus } from './export/types';
@@ -9,7 +9,7 @@ import { Project } from './project';
 const VERSION = 1;
 interface LayerMeta { id: number; name: string; visible: boolean; opacity: number; locked: boolean; blend?: string; file: string }
 interface AssetMeta { key: string; status: AssetStatus; w: number; h: number; original: string | null; anims: Record<string, LayerMeta[][]> }
-interface ProjectMeta { version: number; gameId: string; name: string; customSkins: SkinDef[]; basePack: PackJson | null; assets: AssetMeta[] }
+interface ProjectMeta { version: number; gameId: string; name: string; customSkins: SkinDef[]; basePack: PackJson | null; basePackGenesis?: GenesisPackJson | null; palette?: Record<string, string>; assets: AssetMeta[] }
 
 export async function serializeProject(p: Project): Promise<Uint8Array> {
   const files: ZipEntry[] = [];
@@ -29,7 +29,7 @@ export async function serializeProject(p: Project): Promise<Uint8Array> {
     if (a.original) { original = `originals/${a.key}.png`; files.push({ path: original, data: await canvasToPng(a.original) }); }
     metas.push({ key: a.key, status: a.status, w: a.w, h: a.h, original, anims });
   }
-  const meta: ProjectMeta = { version: VERSION, gameId: p.adapter.id, name: p.name, customSkins: p.customSkins, basePack: p.basePack ?? null, assets: metas };
+  const meta: ProjectMeta = { version: VERSION, gameId: p.adapter.id, name: p.name, customSkins: p.customSkins, basePack: p.basePack ?? null, basePackGenesis: p.basePackGenesis ?? null, palette: p.palette, assets: metas };
   files.unshift({ path: 'project.json', data: new TextEncoder().encode(JSON.stringify(meta)) });
   return writeZip(files);
 }
@@ -43,10 +43,12 @@ export async function deserializeProject(bytes: Uint8Array, adapter: GameAdapter
   if (meta.version > VERSION) throw new Error('Projet créé par une version plus récente de GENESIS Engine.');
   if (meta.gameId !== adapter.id) throw new Error(`Ce projet est pour le jeu « ${meta.gameId} », pas « ${adapter.id} ».`);
   const p = new Project(adapter);
-  p.name = meta.name; p.customSkins = meta.customSkins; p.basePack = meta.basePack ?? undefined;
+  p.name = meta.name; p.customSkins = meta.customSkins; p.basePack = meta.basePack ?? undefined; p.basePackGenesis = meta.basePackGenesis ?? undefined; p.palette = meta.palette ?? {};
   for (const am of meta.assets) {
     const spec = p.spec(am.key);
     if (!spec) continue;
+    const L = spec.layout;
+    if (L && (Object.keys(am.anims).length !== Object.keys(L.anims).length || Object.entries(L.anims).some(([n, d]) => am.anims[n]?.length !== d.cells.length))) { p.dropped.push(am.key); continue; }
     const a: Asset = createAsset(spec, adapter, am.status, { w: am.w, h: am.h });
     for (const [anim, frames] of Object.entries(am.anims)) {
       const out: Frame[] = [];

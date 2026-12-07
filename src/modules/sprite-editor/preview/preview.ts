@@ -5,24 +5,37 @@ import { drawFrame, type Asset } from '../model';
 import { session } from '../session';
 import { h } from '../ui/dom';
 
-type Pose = 'idle' | 'walk' | 'attack' | 'hurt';
-const POSES: Record<Pose, (t: number) => AnimState> = {
-  idle: () => ({ swing: 0, hit: 0, vx: 0 }),
-  walk: () => ({ swing: 0, hit: 0, vx: 100 }),
-  // swing décroît de 0,25 à 0 comme dans le jeu, en boucle.
-  attack: (t) => ({ swing: Math.max(0.001, CONFIG.preview.maxSwing - ((t % 0.45) / 0.45) * CONFIG.preview.maxSwing), hit: 0, vx: 0 }),
-  hurt: () => ({ swing: 0, hit: 1, vx: 0 }),
+/**
+ * Builds the preview state for one animation name. Generic: one pose button per animation declared by the adapter,
+ * so games with other animations (jump, slide, dash...) work without touching this file.
+ */
+const poseState = (name: string, t: number): AnimState => {
+  const base: AnimState = { swing: 0, hit: 0, vx: 0, name };
+  if (name === 'walk') return { ...base, vx: 100 };
+  if (name === 'hurt') return { ...base, hit: 1 };
+  // swing decreases from maxSwing to 0 like in Black Boy Go!, looping.
+  if (name === 'attack') return { ...base, swing: Math.max(0.001, CONFIG.preview.maxSwing - ((t % 0.45) / 0.45) * CONFIG.preview.maxSwing) };
+  return base;
 };
+type Pose = string;
 
 /** Aperçu en direct : même choix d'animation que le jeu, corps + équipements superposés dans l'ordre des layers. */
 export function createPreview(host: HTMLElement): { redraw(): void } {
   const adapter = session.adapter;
-  let pose: Pose = 'idle';
+  let pose: Pose = Object.keys(adapter.layout.anims)[0]!;
   const equip: Record<string, string> = {};
   const cv = h('canvas', { class: 'preview-canvas', width: CONFIG.preview.canvasPx, height: CONFIG.preview.canvasPx });
   const zoomIn = h('input', { type: 'range', min: Math.round(CONFIG.preview.zoomMin * 100), max: Math.round(CONFIG.preview.zoomMax * 100), value: 100, 'aria-label': 'Zoom de l\'aperçu' });
   const bodySel = h('select', { 'aria-label': 'Corps' });
-  const poseBar = h('div', { class: 'row' }, ...(Object.keys(POSES) as Pose[]).map((p) => h('button', { class: 'btn small pose', 'data-pose': p, onclick: () => { pose = p; syncPose(); } }, p)));
+  const poseBar = h('div', { class: 'row' });
+  /** One pose button per animation of the selected body (per-sprite layouts differ between sprites in strip games). */
+  const buildPoses = (): void => {
+    const body = session.project.assets.get(bodySel.value);
+    const names = Object.keys((body?.spec.layout ?? adapter.layout).anims);
+    if (!names.includes(pose)) pose = names[0]!;
+    poseBar.replaceChildren(...names.map((p) => h('button', { class: 'btn small pose', 'data-pose': p, onclick: () => { pose = p; syncPose(); } }, p)));
+    syncPose();
+  };
   const slots = h('div', { class: 'equip' });
   const syncPose = (): void => poseBar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.getAttribute('data-pose') === pose));
 
@@ -30,6 +43,7 @@ export function createPreview(host: HTMLElement): { redraw(): void } {
     const skins = [...session.project.assets.values()].filter((a) => a.spec.group === 'skin');
     const cur = bodySel.value; bodySel.replaceChildren(...skins.map((s) => h('option', { value: s.key }, s.spec.label)));
     if (skins.some((s) => s.key === cur)) bodySel.value = cur;
+    buildPoses();
     slots.replaceChildren(...adapter.slots.map((slot) => {
       const items = [...session.project.assets.values()].filter((a) => a.spec.group === 'item' && a.spec.slot === slot);
       const sel = h('select', { 'aria-label': slot }, h('option', { value: '' }, `${slot} : —`), ...items.map((i) => h('option', { value: i.key, selected: equip[slot] === i.key }, i.spec.label)));
@@ -57,7 +71,9 @@ export function createPreview(host: HTMLElement): { redraw(): void } {
       const ox = W / 2 - (body.w / 2 - ax) * s, oy = H / 2 - (body.h / 2 - ay) * s;   // point d'ancrage (pieds) à l'écran
       g.strokeStyle = '#00000022'; g.lineWidth = 1; g.strokeRect(W / 2 - (body.w * s) / 2, H / 2 - (body.h * s) / 2, body.w * s, body.h * s);
       g.fillStyle = '#0002'; g.beginPath(); g.ellipse(ox, oy, 38 * s, 9 * s, 0, 0, Math.PI * 2); g.fill();   // ombre au sol
-      const st = POSES[pose](t), anim = adapter.selectAnimation(st), fr = adapter.frameFor(anim, t, st.swing);
+      const st = poseState(pose, t); let anim = adapter.selectAnimation(st);
+      if (!body.anims[anim]) anim = Object.keys(body.anims)[0]!;
+      const fr = adapter.frameFor(anim, t, st.swing, body.spec);
       g.setTransform(s, 0, 0, s, ox, oy); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       // Le corps d'abord, puis les équipements dans l'ordre de l'adaptateur (layerOrder).
       drawSheet(g, body, anim, fr);
@@ -67,6 +83,7 @@ export function createPreview(host: HTMLElement): { redraw(): void } {
   };
   host.append(h('div', { class: 'row' }, h('label', {}, 'Corps ', bodySel)), poseBar, cv, h('label', { class: 'lbl' }, 'Zoom', zoomIn), slots);
   for (const e of ['project:changed', 'asset:selected'] as const) bus.on(e, rebuild);
-  rebuild(); syncPose(); requestAnimationFrame(loop);
+  bodySel.addEventListener('change', buildPoses);
+  rebuild(); requestAnimationFrame(loop);
   return { redraw: rebuild };
 }

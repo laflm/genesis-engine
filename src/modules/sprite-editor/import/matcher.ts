@@ -34,12 +34,15 @@ export function matchEntries(
   extraKeys: string[] = [],
 ): MatchResult[] {
   const keys = new Set([...adapter.specs.map((s) => s.key), ...extraKeys]);
+  const byStem = new Map(adapter.specs.map((s) => [s.fileName.toLowerCase().replace(/\.png$/, ''), s.key]));
   const results = entries.map<MatchResult>((e) => {
     const base = baseName(e.name).toLowerCase();
     const norm = normalizeName(e.name);
     const base0 = { entry: e, width: e.width, height: e.height };
     const fromPack = packMap?.get(base);
     if (fromPack && keys.has(fromPack)) return { ...base0, key: fromPack, how: 'pack', candidates: [] };
+    const fromStem = byStem.get(norm);
+    if (fromStem && fromStem !== norm) return { ...base0, key: fromStem, how: 'exact', candidates: [] };
     if (keys.has(norm)) return { ...base0, key: norm, how: base.replace(/\.png$/, '') === norm ? 'exact' : 'alias', candidates: [] };
     const guesses = [adapter.itemSheetPrefix + norm, adapter.iconPrefix + norm].filter((k) => keys.has(k));
     if (guesses.length === 1) return { ...base0, key: guesses[0]!, how: 'alias', candidates: [], note: `« ${norm} » interprété comme ${guesses[0]}` };

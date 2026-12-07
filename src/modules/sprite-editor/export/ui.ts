@@ -12,7 +12,7 @@ export function openExportDialog(): void {
   let go: HTMLButtonElement | undefined;
   const run = async (): Promise<void> => {
     const items = await Promise.all([...session.project.assets.values()].map((a) => assetToExportItem(a, session.adapter)));
-    const plan = planExport(items, session.adapter, session.project.customSkins, { partial: partial.checked, basePack: session.project.basePack });
+    const plan = planExport(items, session.adapter, session.project.customSkins, { partial: partial.checked, basePack: session.project.basePack, basePackGenesis: session.project.basePackGenesis, palette: session.project.palette });
     out.replaceChildren(
       h('p', {}, `${plan.items.length} fichier(s) PNG dans le ZIP (${plan.files.length} fichiers au total).`),
       plan.issues.length ? h('ul', { class: 'issues' }, ...plan.issues.map((i) => h('li', { class: i.level }, `${i.level === 'error' ? '⛔' : '⚠️'} ${i.key ? `[${i.key}] ` : ''}${i.message}`))) : h('p', { class: 'ok' }, '✓ Aucun problème détecté.'),
@@ -44,7 +44,7 @@ export function openProjectDialog(): void {
         const bytes = new Uint8Array(await f.arrayBuffer());
         if (!looksLikeZip(bytes)) throw new Error(`« ${f.name} » n'est pas un projet GENESIS (fichier non reconnu).`);
         const p = await deserializeProject(bytes, session.adapter);
-        setSession(new Session(session.adapter, p)); bus.emit('project:changed'); bus.emit('asset:selected'); toast(`Projet « ${p.name} » ouvert`);
+        setSession(new Session(session.adapter, p)); bus.emit('project:changed'); bus.emit('asset:selected'); toast(`Projet « ${p.name} » ouvert${p.dropped.length ? ` — ${p.dropped.length} sprite(s) ignoré(s) car le format du jeu a changé : ${p.dropped.join(', ')}` : ''}`);
       } catch (e) { toast((e as Error).message); return false; }
     } },
     { label: 'Enregistrer le projet', primary: true, onClick: async () => {

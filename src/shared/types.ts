@@ -9,6 +9,14 @@ export interface AnimDef { row: number; frames: number; fps: number }
 /** Un skin = un corps animé (hero, robot…). */
 export interface SkinDef { key: string; label: string; fw: number; fh: number; ax: number; ay: number }
 
+/** Position of one frame in a flattened sheet image. */
+export interface LayoutCell { col: number; row: number }
+/**
+ * Grid of a sheet: how many columns/rows the flat image has and where each frame of each animation sits.
+ * Classic sheets (Black Boy Go!): one ROW per animation. Strips (games using genesis-adapter.json): one row, frames by index.
+ */
+export interface SheetLayout { cols: number; rows: number; anims: Record<string, { cells: LayoutCell[]; fps: number }> }
+
 export interface ItemDef { id: string; name: string; slot?: string }
 
 export interface FixedSpriteDef {
@@ -33,10 +41,17 @@ export interface AssetSpec {
   skinRef?: string;
   slot?: string;
   recommended?: { w: number; h: number };
+  /** Sheets: frame grid (always set by the adapter factory for kind 'sheet'). */
+  layout?: SheetLayout;
+  /** Artist notes, in-game size (metres) and category, when the game's adapter provides them. */
+  notes?: string;
+  worldSize?: [number, number] | null;
+  category?: string;
 }
 
 /** Ce que l'état du jeu fournit pour choisir l'animation (même logique que le jeu). */
-export interface AnimState { swing: number; hit: number; vx: number }
+/** `name` = animation requested by the preview (games with an explicit state machine, e.g. runners, read it). */
+export interface AnimState { swing: number; hit: number; vx: number; name?: string }
 
 /** Données déclaratives d'un jeu. Un nouveau jeu = un nouvel objet de ce type. */
 export interface AdapterData {
@@ -60,13 +75,40 @@ export interface AdapterData {
   iconPrefix: string;
   /** Icônes : taille affichée par le jeu et taille de travail conseillée. */
   iconSize: { w: number; h: number };
+  /**
+   * Replaces the specs derived from skins/items/fixedSprites (used by adapters read from a game's genesis/adapter.json).
+   * Set `skins`, `items` and `fixedSprites` to [] then.
+   */
+  customSpecs?: AssetSpec[];
+  /** 'sections' (default): pack.json = {sheets, sprites}. 'genesis-pack': {format, game, palette, sprites:{key:{file,...}}}. */
+  packFormat?: 'sections' | 'genesis-pack';
+  /** Theme colours the game exposes (name -> #rrggbb) for the palette editor. */
+  palette?: Record<string, string>;
   /** Choix de l'animation à partir de l'état (copie de la logique du jeu). */
   selectAnimation(s: AnimState): string;
   /** Frame de l'animation d'attaque selon le temps restant (copie de la logique du jeu). */
-  frameFor(anim: string, t: number, swing: number): number;
+  frameFor(anim: string, t: number, swing: number, spec?: AssetSpec): number;
   validation: { keyPattern: RegExp; maxFileBytes: number };
   /** Chemin (relatif à index.html du jeu) du fichier HTML utilisé par « Tester dans le jeu ». */
   testGameUrl?: string;
+  /**
+   * Game-specific wording for PATCH_NOTES.txt / README_UPLOAD.txt (the core knows no game).
+   * Omit it to get neutral generic texts.
+   */
+  exportDocs?: {
+    /** File of the game repo that needs manual edits (e.g. "index.html" or "src/config/skins.ts"). */
+    codeFile: string;
+    /** Where the repo root is recognised (e.g. "index.html"). */
+    repoRootMarker: string;
+    /** Lines printed when no code change is needed. */
+    noPatch: string[];
+    /** Lines printed before the per-skin lines (n = number of new skins). */
+    newSkinIntro(n: number): string[];
+    /** One line per new skin. */
+    newSkinLine(s: SkinDef): string;
+    /** Lines printed after the per-skin lines. */
+    newSkinOutro: string[];
+  };
   /** Réservé aux futurs outils (non utilisé en v1). */
   future?: { levels?: unknown; hud?: unknown; sounds?: unknown };
 }
@@ -79,8 +121,16 @@ export interface GameAdapter extends AdapterData {
   /** Colonnes max d'une sheet (= max des frames par animation). */
   sheetCols: number;
   sheetRows: number;
+  /** Default layout (classic sheets built from `anims`). */
+  layout: SheetLayout;
 }
 
+/** pack.json written for games that read a genesis/adapter.json (palette + per-sprite entries). */
+export interface GenesisPackJson {
+  format: 'genesis-pack'; version: 1; game?: string;
+  palette?: Record<string, string>;
+  sprites?: Record<string, { file: string; frameWidth?: number; frameHeight?: number }>;
+}
 export interface PackJson { sheets?: Record<string, string>; sprites?: Record<string, string> }
 
 export interface ExportFile { path: string; data: Uint8Array }
