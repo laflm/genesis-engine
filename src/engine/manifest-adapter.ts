@@ -1,7 +1,7 @@
-import type { AdapterData, AnimState, AssetSpec, SheetLayout } from '../shared/types';
+import type { AdapterData, AnimState, AssetSpec, CharacterDef, CharacterLayerDef, SheetLayout } from '../shared/types';
 
 /**
- * Reads a game's `genesis/adapter.json` (format "genesis-adapter", version 1) and turns it into AdapterData.
+ * Reads a game's `genesis/adapter.json` (format "genesis-adapter", version 1 or 2) and turns it into AdapterData.
  * This is how a game describes its graphics to GENESIS Engine without any game code in the core
  * (see charter section 7). Pure function: no DOM, testable in Node.
  *
@@ -15,16 +15,40 @@ export interface ManifestSprite {
   anchor: [number, number]; worldSize: [number, number] | null; notes: string;
 }
 export interface GenesisAdapterJson {
-  format: 'genesis-adapter'; version: 1; game: string; name?: string;
+  format: 'genesis-adapter'; version: 1 | 2; game: string; name?: string;
   pack?: { manifest?: string; installPath?: string };
   palette?: Record<string, string>;
   sprites: ManifestSprite[];
-  entities?: unknown; layers?: unknown[];
+  entities?: unknown; layers?: unknown[]; tints?: Record<string, string[]>; character?: unknown;
 }
 export interface ManifestResult { data: AdapterData; warnings: string[] }
 
 /** Categories drawn as animated characters appear in the "Skins" tab; everything else in "Sprites & icônes". */
 export const SKIN_CATEGORIES = ['player', 'enemy'];
+
+/** Reads the v2 `layers` + `tints` sections. Unknown sprite keys are dropped with a warning; empty slots disappear. */
+function parseCharacter(j: Partial<GenesisAdapterJson>, keys: Set<string>, warnings: string[]): CharacterDef | undefined {
+  if (!Array.isArray(j.layers) || !j.layers.length) return undefined;
+  const layers: CharacterLayerDef[] = [];
+  for (const raw of j.layers as Record<string, unknown>[]) {
+    const slot = raw?.slot;
+    if (typeof slot !== 'string' || !slot || !raw.items || typeof raw.items !== 'object') { warnings.push('layers : entrée sans « slot » ou « items » ignorée.'); continue; }
+    const items: Record<string, string> = {};
+    for (const [id, key] of Object.entries(raw.items as Record<string, unknown>)) {
+      if (typeof key === 'string' && keys.has(key)) items[id] = key; else warnings.push(`layers.${slot}.${id} : sprite « ${String(key)} » inconnu, pièce ignorée.`);
+    }
+    if (!Object.keys(items).length) continue;
+    layers.push({ slot, tint: typeof raw.tint === 'string' ? raw.tint : null, optional: raw.optional === true, source: typeof raw.source === 'string' ? raw.source : 'item', items });
+  }
+  if (!layers.length) return undefined;
+  const tints: Record<string, string[]> = {};
+  for (const [ch, list] of Object.entries(j.tints ?? {})) {
+    const ok = Array.isArray(list) ? list.filter((c): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).map((c) => c.toLowerCase()) : [];
+    if (ok.length) tints[ch] = ok; else warnings.push(`tints.${ch} ignoré (liste de #rrggbb attendue).`);
+  }
+  for (const l of layers) if (l.tint && !tints[l.tint]) warnings.push(`layers.${l.slot} : teinte « ${l.tint} » sans couleurs proposées (aperçu en gris).`);
+  return { layers, tints };
+}
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isPosInt = (v: unknown): v is number => isNum(v) && Number.isInteger(v) && v > 0;
@@ -57,7 +81,7 @@ export function adapterFromManifest(input: unknown): ManifestResult {
   const j = input as Partial<GenesisAdapterJson> | null;
   if (!j || typeof j !== 'object') fail('le fichier n\'est pas un objet JSON.');
   if (j.format !== 'genesis-adapter') fail('« format » doit valoir "genesis-adapter".');
-  if (j.version !== 1) fail(`version ${String(j.version)} non prise en charge (cette version de GENESIS Engine lit la version 1).`);
+  if (j.version !== 1 && j.version !== 2) fail(`version ${String(j.version)} non prise en charge (cette version de GENESIS Engine lit les versions 1 et 2).`);
   if (typeof j.game !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(j.game)) fail('« game » doit être un identifiant en minuscules (ex. "shin-cao-runners").');
   if (!Array.isArray(j.sprites) || !j.sprites.length) fail('« sprites » est vide ou absent.');
   const warnings: string[] = [];
@@ -75,7 +99,7 @@ export function adapterFromManifest(input: unknown): ManifestResult {
     if (!sp.animations || typeof sp.animations !== 'object' || !Object.keys(sp.animations).length) fail(`${sp.key} : « animations » est vide.`);
     const layout = stripLayout(sp, warnings);
     specs.push({
-      key: sp.key, kind: 'sheet', group: SKIN_CATEGORIES.includes(sp.category) ? 'skin' : 'fixed',
+      key: sp.key, kind: 'sheet', group: SKIN_CATEGORIES.includes(sp.category) ? 'skin' : sp.category === 'layer' ? 'layer' : 'fixed',
       label: sp.key.includes('.') ? `${sp.category} · ${sp.key.slice(sp.key.indexOf('.') + 1)}` : sp.key,
       fileName: sp.file, packSection: 'sprites',
       fw: sp.frameWidth, fh: sp.frameHeight, ax: Math.round(sp.anchor[0] * sp.frameWidth), ay: Math.round(sp.anchor[1] * sp.frameHeight),
@@ -86,14 +110,14 @@ export function adapterFromManifest(input: unknown): ManifestResult {
   for (const [k, v] of Object.entries(j.palette ?? {})) {
     if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) palette[k] = v.toLowerCase(); else warnings.push(`palette.${k} ignorée (couleur #rrggbb attendue).`);
   }
-  if (Array.isArray(j.layers) && j.layers.length) warnings.push('« layers » (calques du personnage) n\'est pas encore pris en charge par GENESIS Engine : ignoré.');
+  const character = parseCharacter(j, keys, warnings);
   const installPath = (j.pack?.installPath ?? 'public/assets/pack/').replace(/\/+$/, '');
   const data: AdapterData = {
     id: j.game, name: typeof j.name === 'string' && j.name ? j.name : titleCase(j.game),
     exportDir: installPath, packFile: j.pack?.manifest ?? 'pack.json', packFormat: 'genesis-pack', palette,
     anims: {}, layerOrder: [], slots: [], skins: [], playerSkin: '', items: [], fixedSprites: [],
     itemSheetPrefix: 'item_', iconPrefix: 'icon_', iconSize: { w: 64, h: 64 },
-    customSpecs: specs,
+    customSpecs: specs, ...(character ? { character } : {}),
     selectAnimation(s: AnimState): string { return s.name ?? 'idle'; },
     frameFor(anim, t, _swing, spec): number {
       const d = spec?.layout?.anims[anim];

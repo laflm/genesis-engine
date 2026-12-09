@@ -1,5 +1,6 @@
 import './ui/style.css';
 import { CONFIG } from './config';
+import type { ToolModule } from './shared/types';
 import { getAdapter, listAdapters, listTools } from './engine/registry';
 import { registerAllGames } from './games';
 import './modules/level-editor';
@@ -8,26 +9,38 @@ import './modules/sprite-editor';
 import './modules/ui-editor';
 import { importAdapterJson, registerStoredAdapters } from './engine/stored-adapters';
 import { h, modal, pickFiles, toast } from './modules/sprite-editor/ui/dom';
+import { OPEN_EVENT } from './ui/switcher';
 
 registerAllGames();
 const storedReady = registerStoredAdapters().catch(() => []);
 const root = document.getElementById('app')!;
 const LAST = 'genesis.lastGame';
+let current: ToolModule | undefined;
 
 /** Écran de démarrage : on choisit un jeu ; l'outil se charge avec l'adaptateur de CE jeu. */
-async function openGame(id: string): Promise<void> {
+async function openGame(id: string, toolId?: string): Promise<void> {
   const adapter = getAdapter(id); if (!adapter) return;
   try { localStorage.setItem(LAST, id); } catch { /* mode privé */ }
-  const tool = listTools().find((t) => t.status === 'ready' && t.supports(adapter));
+  const usable = listTools().filter((t) => t.status === 'ready' && t.supports(adapter));
+  const tool = usable.find((t) => t.id === (toolId ?? CONFIG.defaultTool)) ?? usable[0];
   if (!tool) return;
+  current?.unmount();   // lets the open tool save its work before another one replaces it
+  current = tool;
   root.className = 'workspace'; root.replaceChildren();
+  // The address records the open game/tool so a reload comes back to the same screen.
+  history.replaceState(null, '', `#game=${id}${tool.id === CONFIG.defaultTool ? '' : `&tool=${tool.id}`}`);
   await tool.mount(root, adapter);
 }
 
 function startScreen(): void {
+  current?.unmount(); current = undefined;
+  history.replaceState(null, '', location.pathname + location.search);
   root.className = 'start'; root.replaceChildren(
     h('h1', {}, CONFIG.appName), h('p', {}, 'Choisis le jeu à modifier.'),
-    h('div', { class: 'cards' }, ...listAdapters().map((a) => h('button', { class: 'card', 'data-game': a.id, onclick: () => void openGame(a.id) }, h('strong', {}, a.name), h('small', {}, a.skins.length || a.items.length ? `${a.skins.length} skins · ${a.items.length} items` : `${a.specs.length} sprites`)))),
+    h('div', { class: 'cards' }, ...listAdapters().map((a) => h('div', { class: 'card-col' },
+      h('button', { class: 'card', 'data-game': a.id, onclick: () => void openGame(a.id) }, h('strong', {}, a.name), h('small', {}, a.skins.length || a.items.length ? `${a.skins.length} skins · ${a.items.length} items` : `${a.specs.length} sprites`)),
+      // Other tools that support this game (the default tool opens from the card itself).
+      ...listTools().filter((t) => t.status === 'ready' && t.id !== CONFIG.defaultTool && t.supports(a)).map((t) => h('button', { class: 'btn', 'data-game': a.id, 'data-tool': t.id, onclick: () => void openGame(a.id, t.id) }, t.label))))),
     h('div', { class: 'start-actions' }, h('button', { class: 'btn', 'data-action': 'import-adapter', onclick: () => void importAdapter() }, 'Importer un adaptateur (adapter.json)')),
     h('p', { class: 'hint' }, 'Outils : ' + listTools().map((t) => `${t.label}${t.status === 'ready' ? '' : ' (bientôt)'}`).join(' · ')));
 }
@@ -43,8 +56,12 @@ async function importAdapter(): Promise<void> {
   } catch (e) { toast((e as Error).message); }
 }
 
-const wanted = new URLSearchParams(location.hash.slice(1)).get('game');
-void storedReady.then(() => { if (wanted && getAdapter(wanted)) void openGame(wanted); else startScreen(); });
+const hash = new URLSearchParams(location.hash.slice(1));
+const wanted = hash.get('game'), wantedTool = hash.get('tool') ?? undefined;
+void storedReady.then(() => { if (wanted && getAdapter(wanted)) void openGame(wanted, wantedTool); else startScreen(); });
+/** Tools send this event to go back to the game list. */
+window.addEventListener('genesis:home', () => startScreen());
+window.addEventListener(OPEN_EVENT, (e) => { const d = (e as CustomEvent<{ game: string; tool: string }>).detail; void openGame(d.game, d.tool); });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !/^(localhost|127\.)/.test(location.hostname + '.') ) {
   navigator.serviceWorker.register(CONFIG.pwa.serviceWorker).catch(() => {});

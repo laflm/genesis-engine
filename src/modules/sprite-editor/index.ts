@@ -11,10 +11,17 @@ import { Session, session, setSession } from './session';
 import { buildShell } from './ui/shell';
 
 let timer = 0;
+/** Saves right now what the debounced autosave has not written yet (called when another tool/game replaces this one). */
+async function flushSave(): Promise<void> {
+  if (!timer) return;
+  clearTimeout(timer); timer = 0;
+  try { await storage.put(`${CONFIG.storage.projectKey}:${session.adapter.id}`, await serializeProject(session.project)); } catch { /* quota */ }
+}
 /** Sauvegarde automatique : l'état est sérialisé dans IndexedDB après chaque modification (anti-rebond). */
 function autosave(): void {
   clearTimeout(timer);
   timer = window.setTimeout(async () => {
+    timer = 0;
     const startedAt = Date.now();   // l'état sauvegardé est celui du DÉBUT de la sérialisation
     try { await storage.put(`${CONFIG.storage.projectKey}:${session.adapter.id}`, await serializeProject(session.project));
       (window as unknown as { __genesisSavedAt: number }).__genesisSavedAt = startedAt; } catch (e) { (window as unknown as { __genesisSaveError: string }).__genesisSaveError = String(e); /* quota / navigation privée */ }
@@ -39,7 +46,7 @@ export const spriteEditor: ToolModule = {
     bus.on('project:changed', () => { if (host.dataset.sid !== String(sidOf(session))) { host.dataset.sid = String(sidOf(session)); buildShell(host); } });
     host.dataset.sid = String(sidOf(session));
   },
-  unmount() { /* l'interface est remplacée par le prochain outil */ },
+  unmount() { void flushSave(); },
 };
 const ids = new WeakMap<object, number>(); let nid = 1;
 const sidOf = (o: object): number => { let v = ids.get(o); if (!v) { v = nid++; ids.set(o, v); } return v; };

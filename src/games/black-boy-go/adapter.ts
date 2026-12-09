@@ -1,5 +1,6 @@
 import type { AdapterData, AnimState } from '../../shared/types';
 import items from './items.generated.json';
+import { blackBoyGoLevels } from './levels';
 
 /**
  * ADAPTATEUR « Black Boy Go! ».
@@ -55,6 +56,8 @@ export const blackBoyGo: AdapterData = {
   },
   validation: { keyPattern: /^[a-z0-9_]+$/, maxFileBytes: 2_000_000 },
   testGameUrl: 'game/index.html',
+  /** Level Editor: the stage types, themes, enemies and default levels the editor offers (see levels.ts). */
+  levels: blackBoyGoLevels,
   exportDocs: {
     codeFile: 'index.html',
     repoRootMarker: 'index.html',

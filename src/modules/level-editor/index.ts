@@ -1,16 +1,25 @@
 import { registerTool } from '../../engine/registry';
-import type { ToolModule } from '../../shared/types';
+import type { GameAdapter, ToolModule } from '../../shared/types';
+import { LevelSession } from './session';
+import { buildShell } from './ui/shell';
 
 /**
- * STUB — Level Editor (non implémenté en v1).
- * Prévu : Placer et déplacer les éléments, éditer LEVELS/stages, export JSON.
- * Pour l'implémenter : remplir supports() (ce que l'adaptateur doit déclarer) et mount(), passer status à 'ready'.
- * Le noyau n'a pas besoin d'être modifié : ce module se branche via registerTool().
+ * LEVEL EDITOR — edits the levels (stages, enemies, themes, bosses, texts) of a game and exports the content pack
+ * the game merges over its own data. Enabled for any game whose adapter declares `levels` (see shared/types.ts → LevelsConfig).
  */
-export const stub: ToolModule = {
-  id: 'level-editor', label: 'Level Editor', status: 'planned',
-  supports: () => false,
-  mount() { throw new Error('Level Editor n\'est pas encore disponible.'); },
-  unmount() {},
+let active: LevelSession | undefined;
+export const levelEditor: ToolModule = {
+  id: 'level-editor', label: 'Éditeur de niveaux', status: 'ready',
+  supports: (a: GameAdapter) => !!a.levels,
+  async mount(host: HTMLElement, adapter: GameAdapter) {
+    const cfg = adapter.levels; if (!cfg) throw new Error(`« ${adapter.name} » ne déclare pas de niveaux.`);
+    const session = await LevelSession.load(adapter, cfg);
+    active = session;
+    host.className = 'le-host';   // the Sprite Editor grid layout of #app.workspace does not apply to this tool
+    // Debug handle for the test bots (tests/bot/e2e_levels.py).
+    Object.defineProperty(window, '__genesisLevels', { configurable: true, get: () => session });
+    buildShell(host, session);
+  },
+  unmount() { void active?.flush(); active = undefined; },
 };
-registerTool(stub);
+registerTool(levelEditor);

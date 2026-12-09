@@ -1,0 +1,470 @@
+{
+  "format": "genesis-adapter",
+  "version": 1,
+  "game": "shin-cao-runners",
+  "pack": {
+    "format": "genesis-pack",
+    "version": 1,
+    "manifest": "pack.json",
+    "installPath": "public/assets/pack/",
+    "imageLayout": "horizontal strip, frame 0 on the left, PNG with transparency",
+    "resolution": "any; frames are scaled to worldSize, keep the frame aspect ratio"
+  },
+  "palette": {
+    "sky": "#0d0a1f",
+    "skyGlow": "#3b1552",
+    "systemEye": "#ff2d55",
+    "ground": "#15131f",
+    "road": "#221f33",
+    "roadStripe": "#2a2740",
+    "laneLine": "#37f2c8",
+    "buildingA": "#1c1836",
+    "buildingB": "#261c40",
+    "window": "#ff4d7a",
+    "neon": "#37f2c8",
+    "playerBody": "#f2f2f7",
+    "playerPants": "#3a3f66",
+    "playerSkin": "#9a6a48",
+    "playerHair": "#17120f",
+    "playerShoes": "#ff2d55",
+    "chain": "#ffd34d",
+    "shadow": "#000000",
+    "post": "#9a9cc4"
+  },
+  "sprites": [
+    {
+      "key": "player",
+      "file": "player.png",
+      "category": "player",
+      "frameWidth": 96,
+      "frameHeight": 160,
+      "frames": 7,
+      "animations": {
+        "run": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 10
+        },
+        "jump": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "slide": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "hit": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        }
+      },
+      "anchor": [
+        0.5,
+        1
+      ],
+      "worldSize": [
+        1.1,
+        1.85
+      ],
+      "notes": "Seen from behind. Feet on the bottom edge. Slide frame drawn low in the same frame size."
+    },
+    {
+      "key": "obstacle.barrier",
+      "file": "obstacle_barrier.png",
+      "category": "obstacle",
+      "frameWidth": 160,
+      "frameHeight": 80,
+      "frames": 1,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        }
+      },
+      "anchor": [
+        0.5,
+        1
+      ],
+      "worldSize": [
+        1.8,
+        0.9
+      ],
+      "notes": "Low barrier, jumped over. Seen from the front."
+    },
+    {
+      "key": "obstacle.cone",
+      "file": "obstacle_cone.png",
+      "category": "obstacle",
+      "frameWidth": 96,
+      "frameHeight": 80,
+      "frames": 1,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        }
+      },
+      "anchor": [
+        0.5,
+        1
+      ],
+      "worldSize": [
+        1,
+        0.8
+      ],
+      "notes": "Traffic cone or bollard, jumped over."
+    },
+    {
+      "key": "obstacle.sign",
+      "file": "obstacle_sign.png",
+      "category": "obstacle",
+      "frameWidth": 160,
+      "frameHeight": 208,
+      "frames": 1,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        }
+      },
+      "anchor": [
+        0.5,
+        1
+      ],
+      "worldSize": [
+        1.9,
+        2.5
+      ],
+      "notes": "Hanging sign on two posts; empty space under it (slide under). Panel from 42% to 100% of the height from the bottom."
+    },
+    {
+      "key": "obstacle.van",
+      "file": "obstacle_van.png",
+      "category": "obstacle",
+      "frameWidth": 160,
+      "frameHeight": 192,
+      "frames": 1,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        }
+      },
+      "anchor": [
+        0.5,
+        1
+      ],
+      "worldSize": [
+        1.8,
+        2.3
+      ],
+      "notes": "Rear of a van blocking the lane."
+    },
+    {
+      "key": "enemy.agent",
+      "file": "enemy_agent.png",
+      "category": "enemy",
+      "frameWidth": 96,
+      "frameHeight": 160,
+      "frames": 2,
+      "animations": {
+        "run": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 6
+        }
+      },
+      "anchor": [
+        0.5,
+        1
+      ],
+      "worldSize": [
+        1.05,
+        1.85
+      ],
+      "notes": "System agent running towards the player (seen from the front)."
+    },
+    {
+      "key": "enemy.pursuer",
+      "file": "enemy_pursuer.png",
+      "category": "enemy",
+      "frameWidth": 96,
+      "frameHeight": 160,
+      "frames": 2,
+      "animations": {
+        "run": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 6
+        }
+      },
+      "anchor": [
+        0.5,
+        1
+      ],
+      "worldSize": [
+        1.05,
+        1.85
+      ],
+      "notes": "System agent chasing the player, seen from behind (drawn between the camera and the player)."
+    },
+    {
+      "key": "enemy.gunner",
+      "file": "enemy_gunner.png",
+      "category": "enemy",
+      "frameWidth": 96,
+      "frameHeight": 160,
+      "frames": 2,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "shoot": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        }
+      },
+      "anchor": [
+        0.5,
+        1
+      ],
+      "worldSize": [
+        1.05,
+        1.85
+      ],
+      "notes": "Agent aiming at the player; frame 1 = firing."
+    },
+    {
+      "key": "enemy.drone",
+      "file": "enemy_drone.png",
+      "category": "enemy",
+      "frameWidth": 128,
+      "frameHeight": 80,
+      "frames": 2,
+      "animations": {
+        "fly": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 12
+        }
+      },
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "worldSize": [
+        1.4,
+        0.8
+      ],
+      "notes": "Flying drone; the player slides under it. Anchor at its centre."
+    },
+    {
+      "key": "enemy.shield",
+      "file": "enemy_shield.png",
+      "category": "enemy",
+      "frameWidth": 112,
+      "frameHeight": 160,
+      "frames": 2,
+      "animations": {
+        "run": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 5
+        }
+      },
+      "anchor": [
+        0.5,
+        1
+      ],
+      "worldSize": [
+        1.2,
+        1.85
+      ],
+      "notes": "Agent behind a riot shield."
+    },
+    {
+      "key": "projectile.bullet",
+      "file": "projectile_bullet.png",
+      "category": "projectile",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "frames": 2,
+      "animations": {
+        "fly": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 16
+        }
+      },
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "worldSize": [
+        0.4,
+        0.4
+      ],
+      "notes": "Enemy energy shot coming towards the player."
+    },
+    {
+      "key": "scenery.facade_a",
+      "file": "scenery_facade_a.png",
+      "category": "scenery",
+      "frameWidth": 128,
+      "frameHeight": 256,
+      "frames": 1,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        }
+      },
+      "anchor": [
+        0,
+        0
+      ],
+      "worldSize": null,
+      "notes": "Building front facing the camera; stretched to the building size."
+    },
+    {
+      "key": "scenery.facade_b",
+      "file": "scenery_facade_b.png",
+      "category": "scenery",
+      "frameWidth": 128,
+      "frameHeight": 256,
+      "frames": 1,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        }
+      },
+      "anchor": [
+        0,
+        0
+      ],
+      "worldSize": null,
+      "notes": "Second building front variant."
+    },
+    {
+      "key": "background.sky",
+      "file": "background_sky.png",
+      "category": "background",
+      "frameWidth": 360,
+      "frameHeight": 220,
+      "frames": 1,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        }
+      },
+      "anchor": [
+        0,
+        0
+      ],
+      "worldSize": null,
+      "notes": "Sky above the horizon, stretched to the screen width."
+    },
+    {
+      "key": "ui.pursuit_icon",
+      "file": "ui_pursuit_icon.png",
+      "category": "ui",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 1,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        }
+      },
+      "anchor": [
+        0,
+        0
+      ],
+      "worldSize": null,
+      "notes": "Icon next to the pursuit gauge."
+    }
+  ],
+  "entities": {
+    "obstacles": {
+      "barrier": {
+        "sprite": "obstacle.barrier",
+        "avoid": "jump"
+      },
+      "cone": {
+        "sprite": "obstacle.cone",
+        "avoid": "jump"
+      },
+      "sign": {
+        "sprite": "obstacle.sign",
+        "avoid": "slide"
+      },
+      "van": {
+        "sprite": "obstacle.van",
+        "avoid": "block"
+      }
+    },
+    "enemies": {
+      "agent": {
+        "sprite": "enemy.agent",
+        "avoid": "block"
+      },
+      "gunner": {
+        "sprite": "enemy.gunner",
+        "avoid": "block"
+      },
+      "drone": {
+        "sprite": "enemy.drone",
+        "avoid": "slide"
+      },
+      "shield": {
+        "sprite": "enemy.shield",
+        "avoid": "block"
+      }
+    }
+  },
+  "layers": []
+}

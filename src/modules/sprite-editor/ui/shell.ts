@@ -13,6 +13,7 @@ import { session } from '../session';
 import { createTimeline } from '../timeline/timeline';
 import { getSpriteTool, listSpriteTools, setActiveTool } from '../tools';
 import { listBrushes } from '../brushes';
+import { switcherButton } from '../../../ui/switcher';
 import { h, modal, toast } from './dom';
 import { bindShortcuts } from './shortcuts';
 
@@ -39,13 +40,15 @@ function buildShellInner(host: HTMLElement): void {
   const undo = h('button', { class: 'btn icon', 'aria-label': 'Annuler', onclick: () => { session.undo(); bus.emit('pixels:changed'); } }, '↶');
   const redo = h('button', { class: 'btn icon', 'aria-label': 'Rétablir', onclick: () => { session.redo(); bus.emit('pixels:changed'); } }, '↷');
   const panelBtn = h('button', { class: 'btn icon panel-toggle', 'aria-label': 'Panneaux', onclick: () => side.classList.toggle('open') }, '☰');
-  top.append(h('span', { class: 'brand' }, `GENESIS · ${adapter.name}`), modes, assetBtn, undo, redo,
+  top.append(h('span', { class: 'brand' }, `GENESIS · ${adapter.name}`), switcherButton(adapter.id, 'sprite-editor'), modes, assetBtn, undo, redo,
     h('button', { class: 'btn', onclick: () => void pickAndImport() }, '⬆ Importer'), h('button', { class: 'btn', onclick: openExportDialog }, '⬇ Exporter'),
     h('button', { class: 'btn', onclick: () => void openTestGame() }, '▶ Tester'), h('button', { class: 'btn', onclick: openProjectDialog }, '📁'),
     ...(Object.keys(adapter.palette ?? {}).length ? [h('button', { class: 'btn', 'aria-label': 'Palette du jeu', onclick: openThemePalette }, '🎨')] : []), panelBtn);
 
+  /** A mode tab is shown when the game has something in it (Skins and Retouch always stay). */
+  const modeUsed = (m: { id: string; groups: readonly string[] }): boolean => m.id === 'skins' || m.id === 'retouch' || adapter.specs.some((sp) => m.groups.includes(sp.group));
   const renderModes = (): void => {
-    modes.replaceChildren(...CONFIG.modes.map((m) => h('button', { class: `btn tab${m.id === session.mode ? ' active' : ''}`, onclick: () => setMode(m.id) }, m.label)));
+    modes.replaceChildren(...CONFIG.modes.filter(modeUsed).map((m) => h('button', { class: `btn tab${m.id === session.mode ? ' active' : ''}`, onclick: () => setMode(m.id) }, m.label)));
   };
   const setMode = (id: string): void => {
     session.mode = id; const retouch = id === 'retouch'; session.onion = retouch; session.showOriginal = false;

@@ -39,10 +39,10 @@ Clavier : Ctrl+Z / Ctrl+Maj+Z, B pinceau, E gomme, G remplir, I pipette, V dépl
 
 
 ## Jeux enregistrés (règle du projet : un adaptateur par jeu, tenu à jour à chaque étape du jeu)
-- `black-boy-go` : adaptateur classique (sheets à lignes, items lus dans le jeu).
-- `shin-cao-runners` : adaptateur = le `genesis/adapter.json` du jeu (étape 3 : 15 sprites en bandes, palette de 19 couleurs). Export : `public/assets/pack/pack.json` (+ PNG).
+- `black-boy-go` : adaptateur classique (sheets à lignes, items lus dans le jeu) + **Éditeur de niveaux** (niveaux, étapes, boss, textes → `content/content.json`, voir GUIDE section 25).
+- `shin-cao-runners` : adaptateur = le `genesis/adapter.json` du jeu (adaptateur v2 : 47 sprites en bandes dont 24 pièces de personnage en calques, palette de 19 couleurs, aperçu du personnage empilé avec teintes). Export : `public/assets/pack/pack.json` (+ PNG).
   Nouvelle étape du jeu : « Importer un adaptateur (adapter.json) » sur l'écran de démarrage, ou remplacer `src/games/shin-cao-runners/adapter.json`.
   Limite connue : calques du personnage (étape 5 du jeu) pas encore gérés.
   « ▶ Tester » : demande une fois l'adresse du jeu, l'ouvre dans une fenêtre avec `?pack=` pointant vers ton travail en cours (rien à téléverser). Même domaine que Engine (même compte GitHub Pages) = pas de limite ; autre domaine = pack de 60 Ko max.
 Ajouter un jeu : `docs/GUIDE_MODIFICATIONS.md` section 11. Format de l'adaptateur : `docs/ADAPTER_JSON.md`. Règles de la charte : `docs/CHARTER_CHECKLIST.md`.
-Tests : `npm test` · bots : `npm run bot` (Black Boy Go!), `npm run bot:shin` (Shin Cao Runners).
+Tests : `npm test` · bots : `npm run bot` (Black Boy Go!), `npm run bot:shin` (Shin Cao Runners), `npm run bot:levels` (Éditeur de niveaux).

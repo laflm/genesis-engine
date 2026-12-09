@@ -4,6 +4,7 @@ import type { AnimState } from '../../../shared/types';
 import { drawFrame, type Asset } from '../model';
 import { session } from '../session';
 import { h } from '../ui/dom';
+import { createLook, drawTinted } from './look';
 
 /**
  * Builds the preview state for one animation name. Generic: one pose button per animation declared by the adapter,
@@ -24,13 +25,14 @@ export function createPreview(host: HTMLElement): { redraw(): void } {
   const adapter = session.adapter;
   let pose: Pose = Object.keys(adapter.layout.anims)[0]!;
   const equip: Record<string, string> = {};
+  const look = createLook();
   const cv = h('canvas', { class: 'preview-canvas', width: CONFIG.preview.canvasPx, height: CONFIG.preview.canvasPx });
   const zoomIn = h('input', { type: 'range', min: Math.round(CONFIG.preview.zoomMin * 100), max: Math.round(CONFIG.preview.zoomMax * 100), value: 100, 'aria-label': 'Zoom de l\'aperçu' });
   const bodySel = h('select', { 'aria-label': 'Corps' });
   const poseBar = h('div', { class: 'row' });
   /** One pose button per animation of the selected body (per-sprite layouts differ between sprites in strip games). */
   const buildPoses = (): void => {
-    const body = session.project.assets.get(bodySel.value);
+    const body = look.parts()[0]?.asset ?? session.project.assets.get(bodySel.value);
     const names = Object.keys((body?.spec.layout ?? adapter.layout).anims);
     if (!names.includes(pose)) pose = names[0]!;
     poseBar.replaceChildren(...names.map((p) => h('button', { class: 'btn small pose', 'data-pose': p, onclick: () => { pose = p; syncPose(); } }, p)));
@@ -63,7 +65,8 @@ export function createPreview(host: HTMLElement): { redraw(): void } {
     if (cv.offsetParent === null) { requestAnimationFrame(loop); return; }   // onglet masqué : on ne dessine pas (libère le CPU)
     const g = cv.getContext('2d')!, W = cv.width, H = cv.height;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = CONFIG.preview.background; g.fillRect(0, 0, W, H);
-    const body = session.project.assets.get(bodySel.value);
+    const parts = look.parts();
+    const body = parts[0]?.asset ?? session.project.assets.get(bodySel.value);
     if (body && body.spec.kind === 'sheet') {
       // Échelle = la FRAME ENTIÈRE tient dans le canvas (tête, armes et attaque comprises) ; le curseur ajuste ensuite.
       const m = CONFIG.preview.marginPx, fit = Math.min((W - 2 * m) / body.w, (H - 2 * m) / body.h), s = fit * (Number(zoomIn.value) / 100);
@@ -76,12 +79,15 @@ export function createPreview(host: HTMLElement): { redraw(): void } {
       const fr = adapter.frameFor(anim, t, st.swing, body.spec);
       g.setTransform(s, 0, 0, s, ox, oy); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       // Le corps d'abord, puis les équipements dans l'ordre de l'adaptateur (layerOrder).
-      drawSheet(g, body, anim, fr);
-      for (const slot of adapter.layerOrder) { const it = equip[slot] ? session.project.assets.get(equip[slot]!) : undefined; if (it) drawSheet(g, it, anim, fr); }
+      if (parts.length) {
+        // Layered character (adapter v2): one piece per slot, tinted pieces drawn grey x colour.
+        for (const p of parts) { if (!p.asset.anims[anim]) continue; if (p.tint) drawTinted(g, p.asset, anim, fr, p.tint); else drawSheet(g, p.asset, anim, fr); }
+      } else drawSheet(g, body, anim, fr);
+      if (!parts.length) for (const slot of adapter.layerOrder) { const it = equip[slot] ? session.project.assets.get(equip[slot]!) : undefined; if (it) drawSheet(g, it, anim, fr); }
     }
     requestAnimationFrame(loop);
   };
-  host.append(h('div', { class: 'row' }, h('label', {}, 'Corps ', bodySel)), poseBar, cv, h('label', { class: 'lbl' }, 'Zoom', zoomIn), slots);
+  host.append(h('div', { class: 'row' }, h('label', {}, 'Corps ', bodySel)), poseBar, cv, h('label', { class: 'lbl' }, 'Zoom', zoomIn), ...(look.el ? [look.el] : []), slots);
   for (const e of ['project:changed', 'asset:selected'] as const) bus.on(e, rebuild);
   bodySel.addEventListener('change', buildPoses);
   rebuild(); requestAnimationFrame(loop);

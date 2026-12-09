@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { describe, it } from 'node:test';
 import { createAdapter, classicLayout } from '../src/engine/adapter';
 import { adapterFromManifest } from '../src/engine/manifest-adapter';
-import { shinCaoRunners } from '../src/games/shin-cao-runners/adapter';
+import { shinCaoRunners as shinV2 } from '../src/games/shin-cao-runners/adapter';
 import { blackBoyGo } from '../src/games/black-boy-go/adapter';
 import { planExport } from '../src/modules/sprite-editor/export/build';
 import { buildGenesisPack } from '../src/modules/sprite-editor/export/pack';
@@ -12,8 +12,9 @@ import { matchEntries } from '../src/modules/sprite-editor/import/matcher';
 import { diagnose } from '../src/modules/sprite-editor/import/fitPlan';
 import type { ExportItem } from '../src/modules/sprite-editor/export/types';
 
-const raw = JSON.parse(fs.readFileSync('src/games/shin-cao-runners/adapter.json', 'utf8'));
-const a = createAdapter(shinCaoRunners);
+// Regression fixture = the game's step-3 adapter (version 1, 15 sprites, single `player` strip). The bundled one is version 2 (see the v2 block at the end).
+const raw = JSON.parse(fs.readFileSync('tests/fixtures/shin-step3-adapter.json', 'utf8'));
+const a = createAdapter(adapterFromManifest(raw).data);
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 const item = (key: string, w: number, h: number): ExportItem => ({ key, width: w, height: h, emptyAnims: [], allEmpty: false, bytes: 100, status: 'edited', png: new Uint8Array([1]) });
 
@@ -68,7 +69,7 @@ describe('adapter.json validation', () => {
   const bad = (mut: (j: any) => void, re: RegExp): void => { const j = clone(raw); mut(j); assert.throws(() => adapterFromManifest(j), re); };
   it('rejects wrong format / version / game', () => {
     bad((j) => { j.format = 'x'; }, /genesis-adapter/);
-    bad((j) => { j.version = 2; }, /version 2/);
+    bad((j) => { j.version = 3; }, /version 3/);
     bad((j) => { j.game = 'Bad Game'; }, /game/);
     assert.throws(() => adapterFromManifest(null), /objet JSON/);
     bad((j) => { j.sprites = []; }, /sprites/);
@@ -147,5 +148,48 @@ describe('classic sheets still work through the layout model', () => {
     assert.deepEqual([l.cols, l.rows], [6, 4]);
     assert.deepEqual(l.anims.walk!.cells, Array.from({ length: 6 }, (_, i) => ({ col: i, row: 1 })));
     assert.equal(createAdapter(blackBoyGo).spec('hero')!.layout!.cols, 6);
+  });
+});
+
+describe('adapter version 2 (layered character) — bundled Shin Cao Runners adapter', () => {
+  const v2 = createAdapter(shinV2);
+  const rawV2 = JSON.parse(fs.readFileSync('src/games/shin-cao-runners/adapter.json', 'utf8'));
+  it('declares 47 sprites, 24 character pieces in their own group, every frame editable', () => {
+    assert.equal(v2.specs.length, 47);
+    assert.equal(v2.specs.filter((s) => s.group === 'layer').length, 24);
+    assert.equal(v2.specs.filter((s) => s.group === 'skin').length, 5);
+    for (const s of v2.specs.filter((x) => x.group === 'layer')) {
+      assert.deepEqual([s.fw, s.fh, s.ax, s.ay, s.layout!.cols], [96, 160, 48, 160, 12], s.key);
+      assert.equal(Object.values(s.layout!.anims).flatMap((x) => x.cells).length, 12, s.key);
+    }
+    assert.equal(v2.spec('layer.body.base')!.fileName, 'layer_body_base.png');
+    assert.deepEqual(v2.spec('vehicle.car')!.layout!.anims.drive!.cells.length, 2);
+  });
+  it('reads layers (ordered, optional, tint channel) and tints', () => {
+    const c = v2.character!;
+    assert.deepEqual(c.layers.map((l) => l.slot), ['body', 'mouth', 'eyes', 'brows', 'hair', 'shoes', 'pants', 'shirt', 'chain', 'accessory']);
+    assert.deepEqual(c.layers.filter((l) => l.tint).map((l) => `${l.slot}:${l.tint}`), ['body:skin', 'brows:hair', 'hair:hair']);
+    assert.deepEqual(c.layers.filter((l) => l.optional).map((l) => l.slot), ['hair', 'accessory']);
+    assert.equal(c.layers.find((l) => l.slot === 'shirt')!.items.hoodie, 'layer.shirt.hoodie');
+    assert.equal(c.tints.skin!.length, 6); assert.equal(c.tints.hair![5], '#37f2c8');
+    for (const l of c.layers) for (const k of Object.values(l.items)) assert.ok(v2.spec(k), k);
+  });
+  it('v2 loads without warnings; unknown piece or bad tint list is dropped with a warning', () => {
+    assert.deepEqual(adapterFromManifest(rawV2).warnings, []);
+    const j = clone(rawV2);
+    j.layers[1].items.ghost = 'layer.mouth.nope'; j.tints.hair = ['red'];
+    const r = adapterFromManifest(j);
+    assert.match(r.warnings.join('\n'), /layers\.mouth\.ghost/); assert.match(r.warnings.join('\n'), /tints\.hair/);
+    assert.equal(r.data.character!.layers[1]!.items.ghost, undefined);
+  });
+  it('version 1 files and files without layers still load (no character)', () => {
+    assert.equal(a.character, undefined);
+    const j = clone(rawV2); j.layers = []; assert.equal(adapterFromManifest(j).data.character, undefined);
+  });
+  it('import matches layer files and the pack export lists them', () => {
+    const m = matchEntries([{ name: 'layer_hair_afro.png', bytes: new Uint8Array(1) } as never], v2);
+    assert.equal(m[0]!.key, 'layer.hair.afro');
+    const p = buildGenesisPack(['layer.hair.afro'], v2, {});
+    assert.equal(p.sprites!['layer.hair.afro']!.frameWidth, 96);
   });
 });

@@ -319,3 +319,97 @@ If a saved project has a sprite whose frame layout no longer matches the game's 
 
 ## 23. « ▶ Tester » for games with an adapter.json
 First click asks the game address (stored in IndexedDB under `game-html:url:<game id>`); « Changer l'adresse » in the test window edits it. To change the limit for cross-domain packs edit `MAX_DATA_URL_PACK_BYTES` in `preview/testgame.ts`. The bot `tests/bot/e2e_shin.py` checks it against `tests/fixtures/mock-game/`.
+
+
+## 24. Layered character (adapter version 2): where it lives and how to change it
+
+What it is: a game (Shin Cao Runners, from its step 5) describes its character as stacked pieces in `genesis/adapter.json` (`layers`, `tints`). Engine shows them in the « Personnage » tab (editing) and in the preview panel (stacked look).
+
+| I want to... | Edit | Example |
+|---|---|---|
+| Update a game after it added/removed pieces or sprites | Replace `src/games/<game>/adapter.json` with the game's new file, or use the start-screen button « Importer un adaptateur » (kept in the browser) | New hairstyle `layer.hair.mohawk`: the game adds it to `layers[hair].items`; re-import the file |
+| Change the name of the tab | `src/config/index.ts` → `modes` entry `id: 'layers'` | `label: 'Personnage'` → `label: 'Character'` |
+| Hide/show a tab | `modeUsed` in `src/modules/sprite-editor/ui/shell.ts` (a tab shows only if the game has sprites in its groups; Skins and Retouche always show) | |
+| Change how a tinted piece is drawn | `drawTinted` in `src/modules/sprite-editor/preview/look.ts` (multiply + keep alpha) | Use `'overlay'` instead of `'multiply'` for a softer tint |
+| Put another category in its own tab | `group` choice in `manifest-adapter.ts` (`sp.category === 'layer' ? 'layer' : ...`), add the group to `AssetGroup` (`types.ts`) and a `modes` entry | `category === 'vehicle'` → group `'vehicle'` + tab « Véhicules » |
+| Move the look panel | `host.append(...)` at the end of `createPreview` (`preview/preview.ts`) | put `look.el` before `cv` |
+
+Test after a change: `npm test` (blocks « adapter version 2 » in `tests/manifest.test.ts`) and `npm run bot:shin` (checks 6b: slots, tint, optional slot, skipped missing piece).
+The old version-1 file of the game (step 3, single `player` strip) is kept as `tests/fixtures/shin-step3-adapter.json` so version 1 stays supported.
+
+
+## 25. Level Editor (Black Boy Go!): where it lives and how to change it
+
+What it does: edit the levels of a game (order, enemy level, theme, allowed barriers, stages, boss, texts in each language), preview them, check them against the game's rules, export `content/content.json` and try it with « ▶ Tester ». Open it from the start screen: the **Éditeur de niveaux** button under the game card (address `#game=black-boy-go&tool=level-editor`).
+
+Files (`src/modules/level-editor/`, each one movable on its own):
+
+| File | Responsibility |
+|---|---|
+| `index.ts` | registers the tool; enabled for any game whose adapter has `levels` |
+| `config.ts` | **tunable values**: timeline sizes, stage colours, field limits, export file name, test limits |
+| `model.ts` | pure helpers: default state, known enemies/themes, new level, move, stats |
+| `content.ts` | read (`parseContent`) and write (`buildContent`) the content pack |
+| `validate.ts` | the rules (errors block export, warnings do not) |
+| `session.ts` | state + undo/redo + autosave (IndexedDB key `genesis.levels:<game>`) |
+| `ui/*.ts` | `toolbar`, `level-list`, `level-form` (+ texts), `stage-list`, `timeline` (preview), `issues`, `test-game`, `fields` (widgets), `shell` (assembly) |
+
+What the game declares (the editor core knows no game): `src/games/black-boy-go/levels.ts`, plugged into the adapter with `levels: blackBoyGoLevels`.
+
+### Example A — offer a new stage type in the editor
+The game must support it first (it is game code). Then in `src/games/black-boy-go/levels.ts`:
+1. Add the id to `stageTypes` (and to `bonusStageTypes` if it has no enemies): `stageTypes: [..., 'lava']`.
+2. Add a colour in `src/modules/level-editor/config.ts` → `stageColors: { ..., lava: '#e0592a' }`.
+3. `npm test` → rebuild → the type appears in the stage « Type » list.
+
+### Example B — add a new theme, obstacle or enemy to the lists
+Same file: `themes`, `obstacles`, `enemies` (`{ id, label, boss }`), and `themeSky` for the preview colours. Enemies and themes declared in an imported pack's own `enemies` / `themes` sections are added automatically (no code change).
+
+### Example C — change a validation rule
+`validate.ts`, one `add(severity, level, message, stage)` call per rule. Example: allow more than 30 enemies without a warning → change `s.n > 30`. Add a test in `tests/levels.test.ts` (copy the « stage rules » test).
+
+### Example D — change what « + Étape » or « + Niveau » creates
+`levels.ts` → `newStage: { type: 'normal', n: 6, pool: [...], len: 2400 }`; a new level takes `lvl` = previous + 3 (`model.ts` → `newLevel`).
+
+### Example E — support another game
+1. Write `src/games/<game>/levels.ts` exporting a `LevelsConfig` (see `src/shared/types.ts`; copy the Black Boy Go! one).
+2. Add `levels: <config>` to the game's adapter. Nothing else: the Level Editor button appears under that game's card.
+If the game's levels do not live in a content pack, only `content.ts` (read/write) has to change.
+
+### Content pack rules
+- Export holds `format`, `version`, `levels` and the level texts (`levels.<index>.name / .boss / .lines`, one set per language). Importing a full pack (`genesis/default-content.json` or your `content.json`) keeps every other section **exactly as imported** (items, enemies, HUD, other languages, unknown fields on levels/stages).
+- `levels` **replaces** the game's list: order = play order. Level numbers in the texts follow the order, so moving a level moves its texts.
+- Stage with `pool: null` = bonus stage (no enemies, `n: 0`); `shop` is written as `1`.
+- Drop the file at `content/content.json` in the game repo, or try it without copying: « ▶ Tester » asks the game's address once, then opens it with `?content=<url of your work>` (same domain = no size limit, other domain = 60 Ko; `config.ts` → `maxDataUrlChars`). The game must be a version that reads `?content=`.
+- A reload keeps the open tool (the address holds `#game=…&tool=…`).
+
+### Tests for this feature
+`npm test` (`tests/levels.test.ts`: model, validation, content round trip) and `npm run bot:levels` (full user scenario in Chromium, incl. a fake game reading `?content=`).
+
+
+## 26. Game / tool switcher (« ⇄ Jeu / outil »)
+
+Every tool's top bar has a **⇄ Jeu / outil** button. It opens a list of all registered games; under each game, one button per tool that supports it. The current tool is greyed. « Écran de démarrage » returns to the start screen. Nothing is hard-coded: the list is built from the registry.
+
+### Files
+| What | File |
+|---|---|
+| The button + the list (look, wording) | `src/ui/switcher.ts` |
+| What happens on click (opens game + tool, updates the URL hash) | `src/main.ts` → `openGame(id, toolId)` and the `genesis:open` listener |
+| Where the button sits in each tool | `src/modules/sprite-editor/ui/shell.ts` (top bar), `src/modules/level-editor/ui/toolbar.ts` |
+| List styling | `src/ui/style.css`, block « Game / tool switcher » |
+
+### Example A — a new tool appears in the switcher
+Register it with `registerTool({ id, label, status: 'ready', supports: (a) => ..., mount, unmount })`. It shows up under every game where `supports(adapter)` is true. Nothing to change in `switcher.ts`.
+
+### Example B — put the button in a new tool
+In the tool's top bar: `import { switcherButton } from '../../ui/switcher'` then add `switcherButton(adapter.id, '<your tool id>')`.
+
+### Example C — rename the button or the list title
+Edit the two strings in `switcher.ts`: `'⇄ Jeu / outil'` (button) and `'Changer de jeu ou d\'outil'` (title).
+
+### Example D — a tool must save before being replaced
+Implement `unmount()` and write pending work there. The Sprite Editor (`flushSave`) and the Level Editor (`session.flush()`) already do. `main.ts` calls `unmount()` of the open tool before opening another one.
+
+### Tests for this feature
+`npm run bot:levels`, section « game / tool switcher » (lists, switching both ways, URL hash, edit kept across a switch, return to start screen, close).

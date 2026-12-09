@@ -1,6 +1,8 @@
 // ===== TOUTE valeur modifiable vit ici (voir docs/GUIDE_MODIFICATIONS.md). =====
 export const CONFIG = {
   appName: 'GENESIS Engine',
+  /** Tool opened when a game card is clicked (the other tools get their own button under the card). */
+  defaultTool: 'sprite-editor',
   /** Sauvegarde automatique du projet (IndexedDB). */
   autosaveMs: 1500,
   storage: { dbName: 'genesis-engine', projectKey: 'current-project', gameHtmlKey: 'game-html:' },
@@ -45,8 +47,9 @@ export const CONFIG = {
   modes: [
     { id: 'skins', label: 'Skins', groups: ['skin'] },
     { id: 'items', label: 'Équipements', groups: ['item'] },
+    { id: 'layers', label: 'Personnage', groups: ['layer'] },
     { id: 'fixed', label: 'Sprites & icônes', groups: ['fixed', 'icon'] },
-    { id: 'retouch', label: 'Retouche', groups: ['skin', 'item', 'fixed', 'icon'] },
+    { id: 'retouch', label: 'Retouche', groups: ['skin', 'item', 'fixed', 'icon', 'layer'] },
   ],
   /** Pinceau de fondu (smudge) : report = part de couleur conservée dans le « doigt » à chaque pas. */
   blend: { carry: 0.8, strengthScale: 0.6, spacing: 0.25, hardness: 0.35 },

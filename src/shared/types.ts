@@ -1,7 +1,7 @@
 // ===== Types partagés. Aucun import depuis un module : ce fichier est la base de tout. =====
 
 export type AssetKind = 'sheet' | 'sprite' | 'icon';
-export type AssetGroup = 'skin' | 'item' | 'fixed' | 'icon';
+export type AssetGroup = 'skin' | 'item' | 'fixed' | 'icon' | 'layer';
 
 /** Une animation d'une sheet : une LIGNE, `frames` images côte à côte. */
 export interface AnimDef { row: number; frames: number; fps: number }
@@ -49,6 +49,58 @@ export interface AssetSpec {
   category?: string;
 }
 
+/** One slot of a layered character (adapter v2): items are alternatives, drawn in `CharacterDef.layers` order (lowest first). */
+export interface CharacterLayerDef {
+  slot: string;
+  /** Tint channel (key of `CharacterDef.tints`) multiplied over the grey drawing, or null = own colours. */
+  tint: string | null;
+  optional: boolean;
+  /** 'item' = chosen by the player, 'equipped-chain' = follows the equipped chain (preview: free choice). */
+  source: string;
+  /** item id -> sprite key */
+  items: Record<string, string>;
+}
+/** Layered character declared by a game (adapter v2): preview stacks one item per slot. */
+export interface CharacterDef { layers: CharacterLayerDef[]; tints: Record<string, string[]> }
+
+// ===== Level editor (content pack levels) =====
+/** One stage of a level. Unknown fields of an imported pack are kept in `rest` and written back untouched. */
+export interface LevelStageDef { type: string; n: number; pool: string[] | null; len?: number; shop?: boolean; rest?: Record<string, unknown> }
+/** One level: enemy level of stage 1, theme, allowed barriers, stages in play order and the boss. */
+export interface LevelDef { lvl: number; theme: string; obstacles?: string[]; stages: LevelStageDef[]; boss: { kind: string }; rest?: Record<string, unknown> }
+/** Texts of one level in one language (the game shows them in menus and in the boss intro). */
+export interface LevelTexts { name: string; boss: string; lines: string[] }
+/** A level and its texts per language code. */
+export interface EditorLevel { def: LevelDef; texts: Record<string, LevelTexts> }
+export interface LevelEnemyDef { id: string; label: string; boss: boolean }
+
+/**
+ * What a game declares so the Level Editor can edit its levels (the editor core knows no game).
+ * The levels live in a content pack JSON (`content.json`) that the game merges over its own data.
+ */
+export interface LevelsConfig {
+  /** `format` and `version` written in the exported content pack. */
+  pack: { format: string; version: number; installPath: string; testParam: string };
+  stageTypes: string[];
+  /** Stage types played without enemies (`pool: null`, `n: 0`). */
+  bonusStageTypes: string[];
+  themes: string[];
+  obstacles: string[];
+  languages: string[];
+  /** Enemies known to the game; a pack's own `enemies` section adds to this list. */
+  enemies: LevelEnemyDef[];
+  /** Sky gradient per theme (preview only). */
+  themeSky: Record<string, { top: string; bottom: string }>;
+  /** Text keys: `<prefix><index>.<field>` (e.g. `levels.0.name`) for the fields name, boss, lines. */
+  textKeyPrefix: string;
+  /** Length (px) used by the game when a stage has no `len`; limits that raise a warning. */
+  stageLen: { default: number; min: number; max: number };
+  /** Stage added by the « + étape » button. */
+  newStage: LevelStageDef;
+  /** The game's own levels (used by « Réinitialiser » and when an imported pack has none). */
+  defaults: EditorLevel[];
+}
+
 /** Ce que l'état du jeu fournit pour choisir l'animation (même logique que le jeu). */
 /** `name` = animation requested by the preview (games with an explicit state machine, e.g. runners, read it). */
 export interface AnimState { swing: number; hit: number; vx: number; name?: string }
@@ -84,6 +136,8 @@ export interface AdapterData {
   packFormat?: 'sections' | 'genesis-pack';
   /** Theme colours the game exposes (name -> #rrggbb) for the palette editor. */
   palette?: Record<string, string>;
+  /** Layered character (adapter v2). Preview shows a look panel when set. */
+  character?: CharacterDef;
   /** Choix de l'animation à partir de l'état (copie de la logique du jeu). */
   selectAnimation(s: AnimState): string;
   /** Frame de l'animation d'attaque selon le temps restant (copie de la logique du jeu). */
@@ -109,6 +163,8 @@ export interface AdapterData {
     /** Lines printed after the per-skin lines. */
     newSkinOutro: string[];
   };
+  /** Declared by games whose levels can be edited (enables the Level Editor for this game). */
+  levels?: LevelsConfig;
   /** Réservé aux futurs outils (non utilisé en v1). */
   future?: { levels?: unknown; hud?: unknown; sounds?: unknown };
 }
