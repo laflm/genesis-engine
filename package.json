@@ -14,6 +14,7 @@
     "bot": "python3 tests/bot/e2e.py",
     "bot:shin": "python3 tests/bot/e2e_shin.py",
     "bot:levels": "python3 tests/bot/e2e_levels.py",
+    "bot:crushers": "python3 tests/bot/e2e_crushers.py",
     "extract:items": "node scripts/extract-items.mjs"
   },
   "devDependencies": {

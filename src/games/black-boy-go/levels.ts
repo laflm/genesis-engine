@@ -1,7 +1,7 @@
 import type { EditorLevel, LevelsConfig, LevelStageDef } from '../../shared/types';
 
 /**
- * LEVEL EDITOR CONFIG for « Black Boy Go! ».
+ * LEVEL EDITOR CONFIG for « SYSTEM CRUSHERS » (ex Black Boy Go!).
  * Everything the Level Editor knows about the game's levels is here (values copied from the game's
  * `genesis/adapter.json` → `content.enums` and `genesis/default-content.json`).
  * To change what the editor offers (a new stage type, theme, enemy…), edit the lists below.

@@ -154,8 +154,8 @@ describe('classic sheets still work through the layout model', () => {
 describe('adapter version 2 (layered character) — bundled Shin Cao Runners adapter', () => {
   const v2 = createAdapter(shinV2);
   const rawV2 = JSON.parse(fs.readFileSync('src/games/shin-cao-runners/adapter.json', 'utf8'));
-  it('declares 53 sprites (adapter v3), 24 character pieces in their own group, every frame editable', () => {
-    assert.equal(v2.specs.length, 53);
+  it('declares 55 sprites (adapter v3), 24 character pieces in their own group, every frame editable', () => {
+    assert.equal(v2.specs.length, 55);
     assert.equal(v2.specs.filter((s) => s.group === 'layer').length, 24);
     assert.equal(v2.specs.filter((s) => s.group === 'skin').length, 5);
     for (const s of v2.specs.filter((x) => x.group === 'layer')) {

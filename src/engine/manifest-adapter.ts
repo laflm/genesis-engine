@@ -7,16 +7,23 @@ import type { AdapterData, AnimState, AssetSpec, CharacterDef, CharacterLayerDef
  *
  * Model: every sprite is a horizontal STRIP (frame 0 on the left); animations list frame indexes.
  */
-export interface ManifestAnimation { frames: number[]; fps: number }
+export interface ManifestAnimation { frames: number[]; fps: number; /** grid sprites: the row of the sheet this animation lives in */ row?: number }
 export interface ManifestSprite {
   key: string; file: string; category: string;
   frameWidth: number; frameHeight: number; frames: number;
+  /** SYSTEM CRUSHERS-style sprites (adapter v3): `grid` = one animation per row, `strip` = one row, `single` = one image. */
+  layout?: 'grid' | 'strip' | 'single'; columns?: number; rows?: number; anchorPx?: [number, number];
   animations: Record<string, ManifestAnimation>;
-  anchor: [number, number]; worldSize: [number, number] | null; notes: string;
+  anchor: [number, number]; worldSize?: [number, number] | null; notes?: string;
+  /** Frame size for 2K screens + frames per row (adapter v3). */
+  size2K?: { frameWidth: number; frameHeight: number; columns: number };
 }
 export interface GenesisAdapterJson {
   format: 'genesis-adapter'; version: 1 | 2 | 3; game: string; name?: string;
-  pack?: { manifest?: string; installPath?: string };
+  title?: string; slots?: string[];
+  /** Pictures that replace a drawing only when present (SYSTEM CRUSHERS): editable, but never required. */
+  optionalSprites?: ManifestSprite[];
+  pack?: { format?: string; manifest?: string; installPath?: string; render2K?: { maxTextureSize?: number } };
   palette?: Record<string, string>;
   sprites: ManifestSprite[];
   entities?: unknown; layers?: unknown[]; tints?: Record<string, string[]>; character?: unknown;
@@ -71,6 +78,13 @@ const isPosInt = (v: unknown): v is number => isNum(v) && Number.isInteger(v) &&
 
 function fail(msg: string): never { throw new Error(`adapter.json invalide : ${msg}`); }
 
+/** `size2K` of a sprite, or undefined (with a warning when it is present but invalid: the sprite then has no 2K size). */
+function size2K(sp: ManifestSprite, warnings: string[]): { fw: number; fh: number; cols: number } | undefined {
+  const z = sp.size2K; if (z === undefined) return undefined;
+  if (!z || !isPosInt(z.frameWidth) || !isPosInt(z.frameHeight) || !isPosInt(z.columns)) { warnings.push(`${sp.key} : « size2K » invalide (entiers > 0 attendus), pas de taille 2K.`); return undefined; }
+  return { fw: z.frameWidth, fh: z.frameHeight, cols: z.columns };
+}
+
 function stripLayout(sp: ManifestSprite, warnings: string[]): SheetLayout {
   const owner = new Map<number, string>();
   const anims: SheetLayout['anims'] = {};
@@ -91,6 +105,47 @@ function stripLayout(sp: ManifestSprite, warnings: string[]): SheetLayout {
   return { cols: sp.frames, rows: 1, anims };
 }
 
+/** Layout of a sprite that declares `layout` (grid / strip / single). Animation `row` + frame indexes → cells of the sheet. */
+function declaredLayout(sp: ManifestSprite, warnings: string[]): SheetLayout {
+  const cols = sp.layout === 'single' ? 1 : isPosInt(sp.columns) ? sp.columns : 1;
+  const rows = sp.layout === 'grid' ? (isPosInt(sp.rows) ? sp.rows : 1) : 1;
+  const anims: SheetLayout['anims'] = {};
+  const src = sp.animations && Object.keys(sp.animations).length ? sp.animations : { idle: { frames: Array.from({ length: cols }, (_, i) => i), fps: 12 } };
+  for (const [name, a] of Object.entries(src)) {
+    const row = sp.layout === 'grid' ? (a.row ?? 0) : 0;
+    if (!Array.isArray(a?.frames) || !a.frames.length || !a.frames.every((f) => Number.isInteger(f) && f >= 0 && f < cols) || !Number.isInteger(row) || row < 0 || row >= rows) fail(`${sp.key} : animation « ${name} » hors de la grille ${cols}×${rows}.`);
+    if (!isNum(a.fps) || a.fps <= 0) fail(`${sp.key} : animation « ${name} » sans fps valide.`);
+    anims[name] = { fps: a.fps, cells: a.frames.map((f) => ({ col: f, row })) };
+  }
+  void warnings;
+  return { cols, rows, anims };
+}
+
+/** Where an optional picture is exported (the game's pack.json maps its key to this path). */
+const OPTIONAL_DIRS: Record<string, string> = { obstacle: 'obstacles', effect: 'fx', title: 'title' };
+const optionalFile = (key: string, category: string): string => `${OPTIONAL_DIRS[category] ?? 'optional'}/${key.replace(/^(obstacle|fx)_/, '')}.png`;
+
+/** The AssetSpec of one declared sprite. Games with `layout` (SYSTEM CRUSHERS) use the classic groups: skin / item / icon / fixed. */
+function specFor(sp: ManifestSprite, layout: SheetLayout, z: { fw: number; fh: number; cols: number } | undefined, optional: boolean): AssetSpec {
+  const classic = !!sp.layout;
+  const group: AssetSpec['group'] = classic
+    ? (sp.category === 'character' ? 'skin' : sp.category === 'gear' ? 'item' : sp.category === 'icon' ? 'icon' : 'fixed')
+    : SKIN_CATEGORIES.includes(sp.category) ? 'skin' : sp.category === 'layer' ? 'layer' : 'fixed';
+  const single = sp.layout === 'single';
+  const px = sp.anchorPx;
+  return {
+    key: sp.key, kind: single ? (sp.category === 'icon' ? 'icon' : 'sprite') : 'sheet', group,
+    label: sp.key.includes('.') ? `${sp.category} · ${sp.key.slice(sp.key.indexOf('.') + 1)}` : optional ? `${sp.key} (optionnel)` : sp.key,
+    fileName: sp.file, packSection: classic && sp.layout === 'grid' ? 'sheets' : 'sprites',
+    ...(single ? { recommended: { w: sp.frameWidth, h: sp.frameHeight } } : {
+      fw: sp.frameWidth, fh: sp.frameHeight,
+      ax: px ? px[0] : Math.round(sp.anchor[0] * sp.frameWidth), ay: px ? px[1] : Math.round(sp.anchor[1] * sp.frameHeight), layout,
+    }),
+    notes: typeof sp.notes === 'string' ? sp.notes : '', worldSize: sp.worldSize ?? null, category: sp.category,
+    ...(z ? { size2K: z } : {}), ...(optional ? { optional: true } : {}),
+  };
+}
+
 const titleCase = (id: string): string => id.split(/[-_]/).filter(Boolean).map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ');
 
 export function adapterFromManifest(input: unknown): ManifestResult {
@@ -105,22 +160,28 @@ export function adapterFromManifest(input: unknown): ManifestResult {
   const specs: AssetSpec[] = [];
   for (const sp of j.sprites) {
     if (typeof sp?.key !== 'string' || !/^[a-z0-9_.]+$/.test(sp.key)) fail(`clé de sprite invalide (${JSON.stringify(sp?.key)}) : minuscules, chiffres, _ et . seulement.`);
-    if (typeof sp.file !== 'string' || !/^[a-z0-9_]+\.png$/.test(sp.file)) fail(`${sp.key} : « file » doit être un nom .png en minuscules sans espaces.`);
+    if (typeof sp.file !== 'string' || !/^[a-z0-9_]+(\/[a-z0-9_]+)*\.png$/.test(sp.file)) fail(`${sp.key} : « file » doit être un nom .png en minuscules sans espaces (dossiers autorisés).`);
     if (keys.has(sp.key)) fail(`clé en double : ${sp.key}.`);
     if (files.has(sp.file)) fail(`fichier en double : ${sp.file}.`);
     keys.add(sp.key); files.add(sp.file);
-    if (!isPosInt(sp.frameWidth) || !isPosInt(sp.frameHeight) || !isPosInt(sp.frames)) fail(`${sp.key} : frameWidth, frameHeight et frames doivent être des entiers > 0.`);
+    if (!isPosInt(sp.frameWidth) || !isPosInt(sp.frameHeight) || (!sp.layout && !isPosInt(sp.frames))) fail(`${sp.key} : frameWidth, frameHeight et frames doivent être des entiers > 0.`);
     if (!Array.isArray(sp.anchor) || sp.anchor.length !== 2 || !sp.anchor.every((v) => isNum(v) && v >= 0 && v <= 1)) fail(`${sp.key} : « anchor » doit être [x, y] entre 0 et 1.`);
-    if (sp.worldSize !== null && !(Array.isArray(sp.worldSize) && sp.worldSize.length === 2 && sp.worldSize.every((v) => isNum(v) && v > 0))) fail(`${sp.key} : « worldSize » doit être null ou [largeur, hauteur] > 0.`);
-    if (!sp.animations || typeof sp.animations !== 'object' || !Object.keys(sp.animations).length) fail(`${sp.key} : « animations » est vide.`);
-    const layout = stripLayout(sp, warnings);
-    specs.push({
-      key: sp.key, kind: 'sheet', group: SKIN_CATEGORIES.includes(sp.category) ? 'skin' : sp.category === 'layer' ? 'layer' : 'fixed',
-      label: sp.key.includes('.') ? `${sp.category} · ${sp.key.slice(sp.key.indexOf('.') + 1)}` : sp.key,
-      fileName: sp.file, packSection: 'sprites',
-      fw: sp.frameWidth, fh: sp.frameHeight, ax: Math.round(sp.anchor[0] * sp.frameWidth), ay: Math.round(sp.anchor[1] * sp.frameHeight),
-      layout, notes: typeof sp.notes === 'string' ? sp.notes : '', worldSize: sp.worldSize, category: sp.category,
-    });
+    if (sp.worldSize !== null && sp.worldSize !== undefined && !(Array.isArray(sp.worldSize) && sp.worldSize.length === 2 && sp.worldSize.every((v) => isNum(v) && v > 0))) fail(`${sp.key} : « worldSize » doit être null ou [largeur, hauteur] > 0.`);
+    if (!sp.layout && (!sp.animations || typeof sp.animations !== 'object' || !Object.keys(sp.animations).length)) fail(`${sp.key} : « animations » est vide.`);
+    const layout = sp.layout ? declaredLayout(sp, warnings) : stripLayout(sp, warnings);
+    specs.push(specFor(sp, layout, size2K(sp, warnings), false));
+  }
+  // Pictures the game only uses when they exist (obstacles, effects, title screen…). Entries like "<theme sky image>" are templates: skipped.
+  for (const sp of Array.isArray(j.optionalSprites) ? j.optionalSprites : []) {
+    if (typeof sp?.key !== 'string' || !/^[a-z0-9_]+$/.test(sp.key)) continue;
+    if (keys.has(sp.key)) { warnings.push(`optionalSprites : clé « ${sp.key} » déjà déclarée, ignorée.`); continue; }
+    if (!isPosInt(sp.frameWidth) || !isPosInt(sp.frameHeight)) { warnings.push(`optionalSprites.${sp.key} : taille invalide, ignoré.`); continue; }
+    const file = typeof sp.file === 'string' && sp.file ? sp.file : optionalFile(sp.key, sp.category);
+    if (files.has(file)) { warnings.push(`optionalSprites.${sp.key} : fichier « ${file} » déjà utilisé, ignoré.`); continue; }
+    keys.add(sp.key); files.add(file);
+    const anchor = Array.isArray(sp.anchor) && sp.anchor.length === 2 && sp.anchor.every((v) => isNum(v) && v >= 0 && v <= 1) ? sp.anchor : ([0, 0] as [number, number]);
+    const full: ManifestSprite = { ...sp, file, anchor, worldSize: null, animations: sp.animations ?? {} };
+    specs.push(specFor(full, declaredLayout(full, warnings), undefined, true));
   }
   const palette: Record<string, string> = {};
   for (const [k, v] of Object.entries(j.palette ?? {})) {
@@ -132,14 +193,17 @@ export function adapterFromManifest(input: unknown): ManifestResult {
   // Every other piece is drawn on top of the base layer (the first one, normally the body): it is shown behind them as a reference.
   const baseKey = character ? Object.values(character.layers[0]!.items)[0] : undefined;
   if (baseKey) for (const l of character!.layers.slice(1)) for (const key of Object.values(l.items)) { const spec = specs.find((x) => x.key === key); if (spec) spec.skinRef = baseKey; }
+  // Gear overlays are drawn on the hero grid: the hero is shown behind them as a reference.
+  if (keys.has('hero')) for (const sp of specs) if (sp.group === 'item' && !sp.skinRef) sp.skinRef = 'hero';
   const scaleRef = scaleReferenceFrom(j, character);
+  const maxSheet = j.pack?.render2K?.maxTextureSize;
   const installPath = (j.pack?.installPath ?? 'public/assets/pack/').replace(/\/+$/, '');
   const data: AdapterData = {
-    id: j.game, name: typeof j.name === 'string' && j.name ? j.name : titleCase(j.game),
-    exportDir: installPath, packFile: j.pack?.manifest ?? 'pack.json', packFormat: 'genesis-pack', palette,
-    anims: {}, layerOrder: [], slots: [], skins: [], playerSkin: '', items: [], fixedSprites: [],
+    id: j.game, name: typeof j.title === 'string' && j.title ? j.title : typeof j.name === 'string' && j.name ? j.name : titleCase(j.game),
+    exportDir: installPath, packFile: j.pack?.manifest ?? 'pack.json', packFormat: j.pack?.format === 'bbg-pack' ? 'sections' : 'genesis-pack', palette,
+    anims: {}, layerOrder: [], slots: Array.isArray(j.slots) ? j.slots.filter((x): x is string => typeof x === 'string') : [], skins: [], playerSkin: '', items: [], fixedSprites: [],
     itemSheetPrefix: 'item_', iconPrefix: 'icon_', iconSize: { w: 64, h: 64 },
-    customSpecs: specs, ...(character ? { character } : {}), ...(scaleRef ? { scaleReference: scaleRef } : {}),
+    customSpecs: specs, ...(character ? { character } : {}), ...(scaleRef ? { scaleReference: scaleRef } : {}), ...(isPosInt(maxSheet) ? { maxSheetPx: maxSheet } : {}),
     selectAnimation(s: AnimState): string { return s.name ?? 'idle'; },
     frameFor(anim, t, _swing, spec): number {
       const d = spec?.layout?.anims[anim];

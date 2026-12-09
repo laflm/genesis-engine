@@ -1,4 +1,4 @@
-# GENESIS Engine — v1 (Sprite Editor ; jeux : *Black Boy Go!*, *Shin Cao Runners*)
+# GENESIS Engine — v1 (Sprite Editor ; jeux : *SYSTEM CRUSHERS* (ex Black Boy Go!), *Shin Cao Runners*, qualité Standard/2K)
 
 Suite d'outils web pour **modifier** des jeux existants. Au démarrage on choisit un jeu ; l'outil se configure
 grâce à l'**adaptateur** de ce jeu (`src/games/<jeu>/adapter.ts`). La v1 contient le **Sprite Editor** ;

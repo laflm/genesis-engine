@@ -13,6 +13,7 @@ export const SHIN_TABS: AssetTabDef[] = [
   { id: 'projectiles', label: 'Projectiles', categories: ['projectile'] },
   { id: 'fx', label: 'Effets', categories: ['fx'] },
   { id: 'vehicles', label: 'Véhicules', categories: ['vehicle'] },
+  { id: 'rivals', label: 'Rivaux', categories: ['rival'] },
   { id: 'pickups', label: 'Bonus & pièces', categories: ['pickup'] },
   { id: 'scenery', label: 'Décor', categories: ['scenery'] },
   { id: 'background', label: 'Fond', categories: ['background'] },

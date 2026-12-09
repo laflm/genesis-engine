@@ -487,3 +487,61 @@ Any game whose adapter.json has a `character` section with `worldSize` gets the 
 
 ### Tests for this feature
 `npm test` (`tests/scale-ref.test.ts`: exact pixel geometry, which sprites get it, body reference of the pieces) and `npm run bot:shin` (section « scale ghost »).
+
+## 29. Picture quality: Standard / 2K (Shin Cao Runners, adapter v3 `size2K`)
+A game can give each sprite a second frame size for sharp pictures on a 2K screen (1440 × 2560). In the sprite editor, **📁 Projet → Qualité des images** switches the whole project between « Standard » (catalog size, every sheet a horizontal strip) and « 2K » (the `size2K` frame size, big sheets wrapped onto rows).
+- Your drawings are **resized** (layers, names, opacity, blend modes and the original picture are kept), so after going to 2K you retouch for sharpness; going back to Standard shrinks them again. The quality is saved with the project (also in the .genesis file) and restored at the next launch.
+- A 2K sheet wraps: frame 0 top left, left to right then top to bottom, `columns` frames per row. `pack.json` gets `"columns": N` **only** for wrapped sheets (a one-row sheet is exported exactly like before).
+- Export refuses a sheet larger than `pack.render2K.maxTextureSize` (4096 px) with a clear message.
+- Games without `size2K` (SYSTEM CRUSHERS today) do not show the selector and are not affected.
+
+### Files
+| What | File |
+|---|---|
+| Frame size, frames per row for every sprite at 2K | the game's `adapter.json` → each sprite's `size2K` `{frameWidth, frameHeight, columns}` (+ `character.size2K`) |
+| Biggest sheet side accepted | `adapter.json` → `pack.render2K.maxTextureSize` (read as `adapter.maxSheetPx`) |
+| Standard ↔ 2K maths (pure, tested): re-grid, anchor, anim cells | `src/engine/quality.ts` (`specAtQuality`, `adapterAtQuality`, `hasQuality2K`) |
+| Reading `size2K` (invalid values are ignored with a warning) | `src/engine/manifest-adapter.ts` → `size2K()` |
+| Resizing the drawings, switching the open project | `src/modules/sprite-editor/quality-switch.ts` (`convertProject`, `switchQuality`) |
+| The selector | `src/modules/sprite-editor/export/ui.ts` → `openProjectDialog` (search `data-action="quality"`) |
+| Quality saved in the project | `src/modules/sprite-editor/project-io.ts` (`meta.quality`) |
+| `columns` in pack.json / sheet size check | `export/pack.ts` (`buildGenesisPack`), `export/validate.ts` |
+| Smoothing used when resizing | `src/config/index.ts` → `quality` |
+
+### Example A — give a new sprite a 2K size
+In `adapter.json`, add to the sprite: `"size2K": {"frameWidth": 400, "frameHeight": 400, "columns": 2}` (columns ≤ frames; sheet side must stay ≤ 4096). Re-import the adapter on the start screen.
+
+### Example B — make a sprite wrap earlier (shorter, wider-than-tall sheets)
+Lower its `size2K.columns` (12 frames with `columns: 6` = 2 rows). The animation frame numbers do not change, only their place in the sheet.
+
+### Example C — pixel-art look when resizing instead of smooth
+`src/config/index.ts`: `quality: { smoothing: false, ... }`.
+
+### Example D — new game that has a 2K mode
+Add `size2K` on its sprites and `pack.render2K.maxTextureSize` in its adapter.json; nothing else to change in the engine.
+
+### Tests for this feature
+`npm test` (`tests/quality.test.ts`: 2K grid and anchor maths, 4096 limit, `columns` only when wrapped, invalid `size2K`) and `npm run bot:shin` (section « picture quality »: switch, resize, export `columns`, reload, back to Standard).
+
+## 30. New sprite category « rival » and the 55-sprite Shin catalog
+`vehicle.system_car` (a player caught by the System, multiplayer) and `rival.runner` (another runner of a race) were added to Shin Cao Runners' adapter.json, with the category `rival`. In the picker it has its own sub-tab **Rivaux** (`src/games/shin-cao-runners/tabs.ts`), its label is in `src/config/index.ts` → `assetCategoryLabels.rival`. A new category in a game = one line in its `tabs.ts` + one label.
+
+## 31. SYSTEM CRUSHERS (ex Black Boy Go!) — adapter v3
+Display name: `title` of the game's adapter.json (bundled: `name` in `src/games/black-boy-go/adapter.ts`). The technical id stays `black-boy-go` (saved projects, `#game=` addresses and the switcher keep working).
+
+**What the engine reads now** (`src/engine/manifest-adapter.ts`, tested in `tests/crushers-v3.test.ts` and `npm run bot:crushers`):
+- `layout: "grid"` sprites (one animation per row, `row` + frame indexes, `columns` × `rows`), `"strip"` (fx: one row) and `"single"` (icons, buildings, backdrops). Feet at `anchorPx`.
+- Categories → editor modes: `character` = Skins, `gear` = Équipements (hero shown behind), `icon` = icons, everything else = Sprites & icônes.
+- `optionalSprites[]`: pictures the game uses only when present (`obstacle_<type>`, `fx_<kind>`, `title_bg`, `title_logo`…). Editable and exportable, marked « (optionnel) ». Template entries such as `<theme sky image>` are skipped. Their export path: `obstacles/<type>.png`, `fx/<kind>.png`, `title/<key>.png`.
+- pack.json in the game's `bbg-pack` shape: `sheets` for grid sprites, `sprites` for the rest.
+- Importing the game's adapter.json on the start screen keeps the engine-side extras of the bundled game (Level Editor, picker tabs): see `keepBundledExtras` in `src/engine/stored-adapters.ts`.
+
+**How to use it:** copy `genesis/adapter.json` of the game to the start screen (« Importer un adaptateur »). The bundled SYSTEM CRUSHERS adapter (hand-written) stays as the fallback.
+
+**Not done yet** (listed in the game's PATCH_NOTES « Changes needed in GENESIS Engine »): per-sheet `dims`/`anims` editor, form editors generated from `content.schema`, the title-screen editor with live preview, HUD / menu look / texts editors. Level Editor (levels, stages, bosses) is the only content tool today.
+
+### Example A — new optional picture
+In the game's adapter.json add to `optionalSprites`: `{"key": "fx_spark", "file": null, "category": "effect", "frameWidth": 128, "frameHeight": 128, "columns": 8, "rows": 1, "layout": "strip", "anchor": [0.5, 0.5]}` and re-import: `fx/spark.png` appears in the picker.
+
+### Example B — other folder for optional pictures
+`OPTIONAL_DIRS` in `src/engine/manifest-adapter.ts` (category → folder), or give `"file": "my/path.png"` in the entry.

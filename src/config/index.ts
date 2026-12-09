@@ -5,6 +5,8 @@ export const CONFIG = {
   defaultTool: 'sprite-editor',
   /** Sauvegarde automatique du projet (IndexedDB). */
   autosaveMs: 1500,
+  /** Switching picture quality (Standard <-> 2K): how existing drawings are resized. */
+  quality: { smoothing: true as boolean, smoothingQuality: 'high' as ImageSmoothingQuality },
   storage: { dbName: 'genesis-engine', projectKey: 'current-project', gameHtmlKey: 'game-html:' },
   /** Profondeur de l'historique d'annulation. */
   undoDepth: 100,
@@ -47,7 +49,7 @@ export const CONFIG = {
   },
   /** Names of the asset picker sub-tabs when a game declares none: sprite category -> label (see sprite-editor/asset-tabs.ts). */
   assetCategoryLabels: {
-    player: 'Joueur', enemy: 'Ennemis', obstacle: 'Obstacles', projectile: 'Projectiles', fx: 'Effets', vehicle: 'Véhicules',
+    player: 'Joueur', enemy: 'Ennemis', obstacle: 'Obstacles', projectile: 'Projectiles', fx: 'Effets', vehicle: 'Véhicules', rival: 'Rivaux',
     pickup: 'Bonus & pièces', scenery: 'Décor', background: 'Fond', ui: 'Interface (UI)', layer: 'Calques',
   } as Record<string, string>,
   /** Onglets de modes (a)(b)(c)(d) de l'éditeur. */

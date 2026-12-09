@@ -35,7 +35,7 @@ export const spriteEditor: ToolModule = {
     let s = new Session(adapter);
     try {
       const saved = await storage.get<Uint8Array>(`${CONFIG.storage.projectKey}:${adapter.id}`);
-      if (saved) s = new Session(adapter, await deserializeProject(saved, adapter));
+      if (saved) { const p = await deserializeProject(saved, adapter); s = new Session(p.adapter, p); }
     } catch { /* projet illisible : on repart de zéro */ }
     setSession(s);
     // Poignée de debug pour les bots de test (tests/bot/e2e.py).

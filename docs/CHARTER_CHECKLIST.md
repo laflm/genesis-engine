@@ -15,11 +15,13 @@ Source of truth: `claude/charte-genesis-arcade.md` in the GENESIS ARCADE project
 | Scale reference (player ghost at game scale on other sprites) | Built from adapter.json `character`; pieces in `scale.ts`; style in `CONFIG.scaleRef` | `src/modules/sprite-editor/canvas/scale-ref.ts`, GUIDE section 28 |
 | Switching game/tool from inside a tool | « ⇄ Jeu / outil » button in each top bar, list built from the registry | `src/ui/switcher.ts`, GUIDE section 26 |
 | Level editing without code (content pack) | The Level Editor reads/writes the game's `content.json` (levels + texts) and passes every other section through untouched; the game declares what the editor offers in `levels` on its adapter | `src/modules/level-editor/`, `src/games/<game>/levels.ts`, GUIDE section 25 |
+| Picture quality Standard/2K, `size2K`, `columns` in pack.json, 4096 px limit | `src/engine/quality.ts`, `quality-switch.ts`, GUIDE §29 |
+| New game catalog (Shin 55 sprites, `rival` category), SYSTEM CRUSHERS adapter v3 (grid/strip/single, optional pictures) | GUIDE §30–31, `tests/crushers-v3.test.ts` |
 | Quality gate at each delivery | typecheck, unit tests, local build, Playwright bots, then deliver with an honest list of what was and was not verified | package.json scripts |
 
 ## Delivery checklist
 1. `npm run typecheck`
 2. `npm test` (Node only, no Python needed: CI runs it)
 3. `npm run build:local`
-4. `npm run bot` (Black Boy Go!), `npm run bot:shin` (Shin Cao Runners) and `npm run bot:levels` (Level Editor)
+4. `npm run bot` (Black Boy Go!), `npm run bot:shin` (Shin Cao Runners) and `npm run bot:levels` (Level Editor) and `npm run bot:crushers` (SYSTEM CRUSHERS v3 adapter)
 5. Update the GUIDE and this file, zip, deliver.

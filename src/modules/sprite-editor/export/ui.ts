@@ -1,5 +1,8 @@
 import { CONFIG } from '../../../config';
+import { hasQuality2K, qualityOf } from '../../../engine/quality';
+import type { Quality } from '../../../shared/types';
 import { deserializeProject, serializeProject } from '../project-io';
+import { switchQuality } from '../quality-switch';
 import { assetToExportItem } from '../model';
 import { session, setSession, Session } from '../session';
 import { bus } from '../../../core/events';
@@ -36,7 +39,12 @@ export const looksLikeZip = (b: Uint8Array): boolean => b.length > 4 && b[0] ===
 
 export function openProjectDialog(): void {
   const name = h('input', { type: 'text', value: session.project.name, 'aria-label': 'Nom du projet' });
-  modal('Projet', h('div', {}, h('label', { class: 'lbl' }, 'Nom ', name), h('p', { class: 'hint' }, 'Le projet est sauvegardé automatiquement dans ce navigateur. « Enregistrer » crée un fichier .genesis.zip (calques conservés) ; « Ouvrir » accepte aussi les anciens fichiers .genesis.')), [
+  const q = qualityOf(session.adapter);
+  const qualityRow = hasQuality2K(session.adapter) ? h('div', { class: 'quality-row' },
+    h('label', { class: 'lbl' }, 'Qualité des images ', h('select', { 'aria-label': 'Qualité des images', 'data-action': 'quality', onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value as Quality; if (switchQuality(v)) toast(v === '2k' ? 'Qualité 2K : les sprites ont été agrandis, ils sont à retoucher.' : 'Qualité standard : les sprites ont été réduits.'); } },
+      h('option', { value: 'standard', ...(q === 'standard' ? { selected: '' } : {}) }, 'Standard (taille du catalogue)'), h('option', { value: '2k', ...(q === '2k' ? { selected: '' } : {}) }, '2K (écran 1440×2560, images nettes)'))),
+    h('p', { class: 'hint' }, 'Passer en 2K agrandit tes dessins (à retoucher pour la netteté) ; revenir en Standard les réduit. Les sheets 2K sont découpées en lignes (colonnes écrites dans pack.json).')) : null;
+  modal('Projet', h('div', {}, h('label', { class: 'lbl' }, 'Nom ', name), ...(qualityRow ? [qualityRow] : []), h('p', { class: 'hint' }, 'Le projet est sauvegardé automatiquement dans ce navigateur. « Enregistrer » crée un fichier .genesis.zip (calques conservés) ; « Ouvrir » accepte aussi les anciens fichiers .genesis.')), [
     { label: 'Fermer', onClick: () => {} },
     { label: 'Ouvrir un projet…', onClick: async () => {
       const f = (await pickFiles())[0]; if (!f) return false;
@@ -44,7 +52,7 @@ export function openProjectDialog(): void {
         const bytes = new Uint8Array(await f.arrayBuffer());
         if (!looksLikeZip(bytes)) throw new Error(`« ${f.name} » n'est pas un projet GENESIS (fichier non reconnu).`);
         const p = await deserializeProject(bytes, session.adapter);
-        setSession(new Session(session.adapter, p)); bus.emit('project:changed'); bus.emit('asset:selected'); toast(`Projet « ${p.name} » ouvert${p.dropped.length ? ` — ${p.dropped.length} sprite(s) ignoré(s) car le format du jeu a changé : ${p.dropped.join(', ')}` : ''}`);
+        setSession(new Session(p.adapter, p)); bus.emit('project:changed'); bus.emit('asset:selected'); toast(`Projet « ${p.name} » ouvert${p.dropped.length ? ` — ${p.dropped.length} sprite(s) ignoré(s) car le format du jeu a changé : ${p.dropped.join(', ')}` : ''}`);
       } catch (e) { toast((e as Error).message); return false; }
     } },
     { label: 'Enregistrer le projet', primary: true, onClick: async () => {

@@ -60,6 +60,8 @@ export interface AssetSpec {
   fw?: number; fh?: number; ax?: number; ay?: number;
   /** Sheets d'équipement : le skin dont elles suivent la grille. */
   skinRef?: string;
+  /** Optional picture: the game only uses it when present (shown in the picker with « (optionnel) »). */
+  optional?: boolean;
   slot?: string;
   recommended?: { w: number; h: number };
   /** Sheets: frame grid (always set by the adapter factory for kind 'sheet'). */
@@ -68,6 +70,10 @@ export interface AssetSpec {
   notes?: string;
   worldSize?: [number, number] | null;
   category?: string;
+  /** Frame size for a sharp picture on a 2K screen (adapter v3 `size2K`): frame size + frames per row. Used by « Taille 2K ». */
+  size2K?: { fw: number; fh: number; cols: number };
+  /** Frames per row when the sheet wraps onto several rows (pack.json `columns`); set on specs at 2K quality. */
+  columns?: number;
 }
 
 /** One slot of a layered character (adapter v2): items are alternatives, drawn in `CharacterDef.layers` order (lowest first). */
@@ -161,6 +167,8 @@ export interface AdapterData {
   character?: CharacterDef;
   /** Transparent player ghost at game scale on every non-character sprite (see ScaleReferenceDef). */
   scaleReference?: ScaleReferenceDef;
+  /** Biggest sheet side in pixels the game accepts (adapter `pack.render2K.maxTextureSize`); export refuses larger sheets. */
+  maxSheetPx?: number;
   /** Sub-tabs of the asset picker. Omitted = one tab per sprite category (see sprite-editor/asset-tabs.ts). */
   assetTabs?: AssetTabDef[];
   /** Display names of character slots (second-level chips in the picker), e.g. { shoes: 'Chaussures' }. */
@@ -197,7 +205,14 @@ export interface AdapterData {
 }
 
 /** Adaptateur prêt à l'emploi (données + index dérivés). */
+/** Picture quality of a project: catalog size (horizontal strips) or 2K (bigger frames, wrapped sheets). See engine/quality.ts. */
+export type Quality = 'standard' | '2k';
+
 export interface GameAdapter extends AdapterData {
+  /** Quality the specs are expressed in (absent = standard). */
+  quality?: Quality;
+  /** The standard-quality adapter this one was derived from (2K adapters only). */
+  base?: GameAdapter;
   specs: AssetSpec[];
   spec(key: string): AssetSpec | undefined;
   skin(key: string): SkinDef | undefined;
@@ -212,7 +227,7 @@ export interface GameAdapter extends AdapterData {
 export interface GenesisPackJson {
   format: 'genesis-pack'; version: 1; game?: string;
   palette?: Record<string, string>;
-  sprites?: Record<string, { file: string; frameWidth?: number; frameHeight?: number }>;
+  sprites?: Record<string, { file: string; frameWidth?: number; frameHeight?: number; /** frames per row, only when the sheet wraps (2K) */ columns?: number }>;
 }
 export interface PackJson { sheets?: Record<string, string>; sprites?: Record<string, string> }
 

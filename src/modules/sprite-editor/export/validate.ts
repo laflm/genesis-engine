@@ -18,6 +18,8 @@ export function validateExport(items: ExportItem[], adapter: GameAdapter, custom
     if (spec.kind === 'sheet') {
       const L = spec.layout ?? adapter.layout, w = L.cols * spec.fw!, h = L.rows * spec.fh!;
       if (it.width !== w || it.height !== h) issues.push({ level: 'error', key, message: `Dimensions ${it.width}×${it.height} au lieu de ${w}×${h} (${L.cols}×${L.rows} frames de ${spec.fw}×${spec.fh}).` });
+      const cap = adapter.maxSheetPx;
+      if (cap && Math.max(it.width, it.height) > cap) issues.push({ level: 'error', key, message: `Sheet de ${it.width}×${it.height} : plus grande que ${cap} px (limite du jeu). Réduis le nombre de colonnes ou la taille des frames.` });
       if (it.allEmpty) issues.push({ level: 'warning', key, message: 'La sheet est entièrement transparente.' });
       else for (const a of it.emptyAnims) issues.push({ level: 'warning', key, message: `Animation « ${a} » vide : le jeu affichera du vide pendant cette animation.` });
     } else {

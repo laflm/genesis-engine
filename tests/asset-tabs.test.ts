@@ -21,16 +21,16 @@ describe('asset picker sub-tabs', () => {
   });
   it('Shin Cao Runners: every sprite lands in exactly one tab, none in « Autres »', () => {
     const tabs = buildTabs(shin, shin.specs);
-    assert.equal(tabs.reduce((n, t) => n + t.specs.length, 0), 53);
+    assert.equal(tabs.reduce((n, t) => n + t.specs.length, 0), 55);
     assert.ok(!tabs.some((t) => t.id === 'other'));
     assert.deepEqual(tabs.map((t) => t.id), SHIN_TABS.map((t) => t.id));
     const by = (id: string): number => tabs.find((t) => t.id === id)!.specs.length;
-    assert.deepEqual([by('obstacles'), by('enemies'), by('projectiles'), by('fx'), by('vehicles'), by('pickups'), by('scenery'), by('background'), by('ui')], [6, 5, 3, 2, 1, 4, 2, 1, 5]);
+    assert.deepEqual([by('obstacles'), by('enemies'), by('projectiles'), by('fx'), by('vehicles'), by('rivals'), by('pickups'), by('scenery'), by('background'), by('ui')], [6, 5, 3, 2, 2, 1, 4, 2, 1, 5]);
   });
   it('« Tous » is added in front when there are several tabs, nothing for a single tab', () => {
     const tabs = buildTabs(shin, shin.specs);
     const shown = visibleTabs(tabs, shin.specs);
-    assert.equal(shown[0]!.id, ALL_TAB); assert.equal(shown[0]!.specs.length, 53); assert.equal(shown.length, tabs.length + 1);
+    assert.equal(shown[0]!.id, ALL_TAB); assert.equal(shown[0]!.specs.length, 55); assert.equal(shown.length, tabs.length + 1);
     const one = buildTabs(shin, shin.specs.filter((s) => s.category === 'enemy'));
     assert.deepEqual(visibleTabs(one, shin.specs), []);
   });

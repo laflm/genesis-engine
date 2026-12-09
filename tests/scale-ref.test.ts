@@ -21,7 +21,7 @@ describe('scale ghost (player at game scale)', () => {
     const yes = shin.specs.filter((s) => hasScaleRef(s, ref)).map((s) => s.category);
     assert.ok(!yes.includes('layer'));
     assert.equal(shin.specs.filter((s) => s.group === 'layer').filter((s) => hasScaleRef(s, ref)).length, 0);
-    assert.equal(shin.specs.filter((s) => hasScaleRef(s, ref)).length, 53 - 24 - 8);   // minus 24 character pieces, minus 8 sprites without worldSize (5 UI icons, 2 facades, the sky)
+    assert.equal(shin.specs.filter((s) => hasScaleRef(s, ref)).length, 55 - 24 - 8);   // minus 24 character pieces, minus 8 sprites without worldSize (5 UI icons, 2 facades, the sky)
     for (const k of ['ui.pursuit_icon', 'background.sky', 'scenery.facade_a', 'icon.revive']) assert.equal(hasScaleRef(shin.spec(k)!, ref), false, k);
     for (const k of ['obstacle.van', 'enemy.agent', 'pickup.coin', 'vehicle.car', 'fx.dash']) assert.equal(hasScaleRef(shin.spec(k)!, ref), true, k);
   });

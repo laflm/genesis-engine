@@ -22,7 +22,10 @@ export function buildGenesisPack(keys: string[], adapter: GameAdapter, palette: 
   const sprites: NonNullable<GenesisPackJson['sprites']> = { ...base?.sprites };
   for (const k of keys) {
     const s = adapter.spec(k);
-    if (s) sprites[k] = { file: s.fileName, frameWidth: s.fw!, frameHeight: s.fh! };
+    if (!s) continue;
+    // `columns` (frames per row) only when the sheet wraps onto several rows (2K); a plain strip stays as before.
+    const wrapped = s.layout && s.layout.rows > 1 && s.columns;
+    sprites[k] = { file: s.fileName, frameWidth: s.fw!, frameHeight: s.fh!, ...(wrapped ? { columns: s.columns } : {}) };
   }
   // Colours of an imported pack that this game does not know are dropped (never exported).
   const colors: Record<string, string> = Object.fromEntries(Object.entries(base?.palette ?? {}).filter(([k]) => adapter.palette?.[k] !== undefined));

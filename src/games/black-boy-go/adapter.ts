@@ -3,14 +3,14 @@ import items from './items.generated.json';
 import { blackBoyGoLevels } from './levels';
 
 /**
- * ADAPTATEUR « Black Boy Go! ».
+ * ADAPTATEUR « SYSTEM CRUSHERS » (anciennement Black Boy Go! ; l'identifiant technique reste « black-boy-go »).
  * Tout ce que le moteur sait du jeu est ici (valeurs copiées du index.html du jeu :
  * ANIMS, SHEETDIM, LAYER, SLOTS). Les items viennent de items.generated.json
  * (régénéré par `npm run extract:items` à partir du jeu — jamais écrits à la main).
  */
 export const blackBoyGo: AdapterData = {
   id: 'black-boy-go',
-  name: 'Black Boy Go!',
+  name: 'SYSTEM CRUSHERS',
   exportDir: 'sprites',
   packFile: 'pack.json',
   anims: {
