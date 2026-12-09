@@ -15,6 +15,7 @@ import { getSpriteTool, listSpriteTools, setActiveTool } from '../tools';
 import { listBrushes } from '../brushes';
 import { switcherButton } from '../../../ui/switcher';
 import { h, modal, toast } from './dom';
+import { ALL_TAB, buildTabs, visibleTabs } from '../asset-tabs';
 import { bindShortcuts } from './shortcuts';
 
 let disposeShell: (() => void) | null = null;
@@ -22,6 +23,9 @@ let disposeShell: (() => void) | null = null;
  * Construit toute l'interface du Sprite Editor dans `host`. Reconstruire (ex. ouverture d'un projet) défait d'abord
  * l'ancienne interface : abonnements, écouteurs clavier et boucles d'animation ne s'accumulent pas.
  */
+/** Last sub-tab chosen in the asset picker, per editor mode (kept while the app is open). */
+const pickerTab = new Map<string, string>();
+
 export function buildShell(host: HTMLElement): void {
   disposeShell?.();
   disposeShell = collectDisposers(() => buildShellInner(host));
@@ -60,6 +64,7 @@ function buildShellInner(host: HTMLElement): void {
     left.replaceChildren(...listSpriteTools().map((t) => h('button', { class: `btn tool${t.id === session.toolId ? ' active' : ''}`, title: `${t.label} (${t.shortcut ?? ''})`, 'aria-label': t.label, onclick: () => setActiveTool(t.id) }, t.icon)),
       h('button', { class: 'btn tool', title: 'Ajuster la vue (zoom + rotation)', 'aria-label': 'Ajuster la vue', onclick: () => view.fit() }, '⛶'),
       h('button', { class: 'btn tool', title: 'Remettre la vue droite (rotation à 0°). Deux doigts = pivoter ; Alt + molette sur ordinateur', 'aria-label': 'Rotation de la vue à zéro', onclick: () => view.resetRotation() }, '🧭'),
+      ...(adapter.scaleReference || adapter.specs.some((x) => x.skinRef) ? [h('button', { class: `btn tool${session.showScale ? ' active' : ''}`, title: 'Fantôme : personnage transparent (à la taille du jeu, ou corps derrière un vêtement / cheveux / accessoire)', 'aria-label': 'Fantôme du personnage', 'data-action': 'scale-ghost', onclick: () => { session.showScale = !session.showScale; session.showReference = session.showScale; bus.emit('tool:changed'); bus.emit('view:changed'); } }, '🧍')] : []),
       h('button', { class: `btn tool${session.showGuides ? ' active' : ''}`, title: 'Guides (grille, ancre, zone sûre)', 'aria-label': 'Guides', onclick: () => { session.showGuides = !session.showGuides; bus.emit('tool:changed'); bus.emit('view:changed'); } }, '▦'),
       h('button', { class: `btn tool${session.moveAllLayers ? ' active' : ''}`, title: 'Déplacer : tous les calques', 'aria-label': 'Déplacer tous les calques', onclick: () => { session.moveAllLayers = !session.moveAllLayers; bus.emit('tool:changed'); } }, '⧉'));
   };
@@ -115,20 +120,35 @@ function buildShellInner(host: HTMLElement): void {
   function openAssetPicker(): void {
     const groups: readonly string[] = CONFIG.modes.find((m) => m.id === session.mode)?.groups ?? [];
     const search = h('input', { type: 'search', placeholder: 'Rechercher…', 'aria-label': 'Rechercher' });
+    const tabRow = h('div', { class: 'asset-tabs', role: 'tablist' });
+    const slotRow = h('div', { class: 'asset-slots' });
     const list = h('div', { class: 'asset-list' });
     let box: ReturnType<typeof modal> | null = null;
+    let tabId = pickerTab.get(session.mode) ?? ALL_TAB, slot = '';
     const render = (): void => {
       const q = search.value.toLowerCase();
-      const specs = [...adapter.specs, ...session.project.customSkins.map((s) => session.project.spec(s.key)!)].filter((s) => groups.includes(s.group) && (!q || s.key.includes(q) || s.label.toLowerCase().includes(q)));
       const retouch = session.mode === 'retouch';
-      list.replaceChildren(...specs.filter((s) => !retouch || session.project.assets.has(s.key)).map((s) => {
+      const specs = [...adapter.specs, ...session.project.customSkins.map((s) => session.project.spec(s.key)!)]
+        .filter((s) => groups.includes(s.group) && (!q || s.key.includes(q) || s.label.toLowerCase().includes(q)) && (!retouch || session.project.assets.has(s.key)));
+      // Sub-tabs (asset-tabs.ts): one per type of sprite; hidden when there is only one.
+      const tabs = buildTabs(adapter, specs), shown = visibleTabs(tabs, specs);
+      if (!shown.some((t) => t.id === tabId)) tabId = ALL_TAB;
+      tabRow.replaceChildren(...shown.map((t) => h('button', { type: 'button', role: 'tab', class: `btn tab${t.id === tabId ? ' on' : ''}`, 'data-tab': t.id, 'aria-selected': String(t.id === tabId),
+        onclick: () => { tabId = t.id; slot = ''; pickerTab.set(session.mode, tabId); render(); } }, `${t.label} (${t.specs.length})`)));
+      const cur = shown.find((t) => t.id === tabId);
+      const slots = cur && cur.id !== ALL_TAB ? cur.slots : [];
+      if (!slots.includes(slot)) slot = '';
+      slotRow.replaceChildren(...(slots.length > 1 ? ['', ...slots].map((sl) => h('button', { type: 'button', class: `btn chip${sl === slot ? ' on' : ''}`, 'data-slot': sl || 'all',
+        onclick: () => { slot = sl; render(); } }, sl ? (adapter.slotLabels?.[sl] ?? sl) : 'Toutes les pièces')) : []));
+      const visible = (cur ? cur.specs : specs).filter((s) => !slot || s.slot === slot);
+      list.replaceChildren(...visible.map((s) => {
         const st = session.project.assets.get(s.key)?.status;
-        return h('button', { class: 'asset-row', onclick: () => { session.select(s.key); box?.close(); } }, h('strong', {}, s.label), h('small', {}, s.key), st ? h('span', { class: `badge ${st}` }, st === 'imported' ? 'importé' : st === 'edited' ? 'modifié' : 'créé') : null);
+        return h('button', { class: 'asset-row', 'data-key': s.key, onclick: () => { session.select(s.key); box?.close(); } }, h('strong', {}, s.label), h('small', {}, s.key), st ? h('span', { class: `badge ${st}` }, st === 'imported' ? 'importé' : st === 'edited' ? 'modifié' : 'créé') : null);
       }), ...(retouch && !session.project.assets.size ? [h('p', { class: 'hint' }, 'Importe d\'abord des PNG (⬆ Importer) : ils apparaîtront ici pour la retouche.')] : []));
     };
     search.addEventListener('input', render);
     const extra = session.mode === 'skins' ? h('button', { class: 'btn', onclick: () => newSkinDialog(() => { box?.close(); }) }, '＋ Nouveau skin') : null;
-    box = modal('Choisir un sprite', h('div', {}, search, extra, list), [{ label: 'Fermer', onClick: () => {} }]);
+    box = modal('Choisir un sprite', h('div', {}, search, extra, tabRow, slotRow, list), [{ label: 'Fermer', onClick: () => {} }]);
     render();
   }
   function newSkinDialog(done: () => void): void {

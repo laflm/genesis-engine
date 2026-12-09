@@ -31,6 +31,8 @@ export const CONFIG = {
   onion: { prevAlpha: 0.3, nextAlpha: 0.2 },
   guides: { gridColor: '#00a2ff', anchorColor: '#ff3b6b', safeColor: '#2bd46b', safeMarginPx: 10 },
   reference: { alpha: 0.35 },
+  /** Player ghost at game scale (adapter.scaleReference): opacity, outline colour, label. */
+  scaleRef: { alpha: 0.4, outline: '#37f2c8', outlineAlpha: 0.8, silhouette: '#9aa0b4', labelSize: 11 },
   originalOverlay: { alpha: 0.5 },
   /** canvasPx : côté (carré) de l'aperçu ; la frame entière est ajustée dedans, zoom = multiplicateur réglable. */
   preview: { canvasPx: 520, marginPx: 16, zoomMin: 0.5, zoomMax: 2.5, background: '#cfe8ff', maxSwing: 0.25 },
@@ -43,6 +45,11 @@ export const CONFIG = {
     sizeDown: '[', sizeUp: ']', prevFrame: ',', nextFrame: '.', play: 'p',
     deselect: 'ctrl+d', selectAll: 'ctrl+a', invertSelection: 'ctrl+i', applyTransform: 'enter', cancelTransform: 'escape',
   },
+  /** Names of the asset picker sub-tabs when a game declares none: sprite category -> label (see sprite-editor/asset-tabs.ts). */
+  assetCategoryLabels: {
+    player: 'Joueur', enemy: 'Ennemis', obstacle: 'Obstacles', projectile: 'Projectiles', fx: 'Effets', vehicle: 'Véhicules',
+    pickup: 'Bonus & pièces', scenery: 'Décor', background: 'Fond', ui: 'Interface (UI)', layer: 'Calques',
+  } as Record<string, string>,
   /** Onglets de modes (a)(b)(c)(d) de l'éditeur. */
   modes: [
     { id: 'skins', label: 'Skins', groups: ['skin'] },

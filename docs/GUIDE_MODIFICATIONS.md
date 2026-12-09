@@ -413,3 +413,77 @@ Implement `unmount()` and write pending work there. The Sprite Editor (`flushSav
 
 ### Tests for this feature
 `npm run bot:levels`, section « game / tool switcher » (lists, switching both ways, URL hash, edit kept across a switch, return to start screen, close).
+
+## 27. Sub-tabs of the sprite picker (Shin Cao Runners and any game with categories)
+
+« Choisir un sprite… » (and every mode switch) opens the picker. Inside it, a **row of sub-tabs** splits the sprites by type. For Shin Cao Runners, in mode « Personnage »: **Personnage** (body, mouth, eyes, brows, hair) and **Équipement** (shoes, pants, shirt, chain, accessory), the latter with a second row of chips (Chaussures, Pantalon, Haut, Chaîne, Accessoire). In mode « Sprites & icônes »: Obstacles, Projectiles, Effets, Véhicules, Bonus & pièces, Décor, Fond, Interface (UI). In mode « Skins »: only the enemies, so no tab row. « Tous » shows everything of the mode. The last tab used is remembered per mode. A game with a single type of sprite per mode (Black Boy Go!) shows no tab row.
+
+### Files
+| What | File |
+|---|---|
+| Tabs of Shin Cao Runners (names, order, which sprites go where) + French names of the slots | `src/games/shin-cao-runners/tabs.ts` |
+| Tab logic (pure, tested): matching, « Autres », default tabs | `src/modules/sprite-editor/asset-tabs.ts` |
+| Default names when a game declares no tabs (category → label) | `src/config/index.ts` → `assetCategoryLabels` |
+| Picker window (tab buttons, chips, list) | `src/modules/sprite-editor/ui/shell.ts` → `openAssetPicker` |
+| Look of tabs and chips | `src/ui/style.css`, block « Asset picker sub-tabs » |
+| Type `AssetTabDef`, fields `assetTabs` / `slotLabels` of an adapter | `src/shared/types.ts` |
+
+### Example A — rename or reorder a tab
+In `tabs.ts` change `label` or move the line. The order of the lines is the order of the tabs.
+
+### Example B — move the « chain » pieces into the Personnage tab
+In `tabs.ts`, add `'chain'` to the `slots` of `character` and remove it from `equipment`. A sprite goes to the FIRST tab it matches.
+
+### Example C — a new sprite type (say category `weapon` in adapter.json)
+Nothing is required: it lands in « Autres ». To give it its own tab: add `{ id: 'weapons', label: 'Armes', categories: ['weapon'] }` to `SHIN_TABS` (and a French name in `assetCategoryLabels` if a game has no tabs at all).
+
+### Example D — merge two types into one tab
+`{ id: 'foes', label: 'Ennemis & obstacles', categories: ['enemy', 'obstacle'] }` (and delete the two old lines).
+
+### Example E — tabs for another game
+Create `src/games/<game>/tabs.ts` like Shin's and set `assetTabs` (and `slotLabels`) on the game's adapter data (see `src/games/shin-cao-runners/adapter.ts`). Without it, one tab per `category` is made for you.
+
+### Adapter version 3
+`genesis/adapter.json` version 3 (game data sections `content`, `exports`…) is read like version 2: the sprite editor only uses `sprites`, `layers`, `tints`, `palette`. The bundled Shin Cao Runners adapter is now the v3 one (53 sprites: pickups, fx.shield and icon.revive added).
+
+### Tests for this feature
+`npm test` (`tests/asset-tabs.test.ts`, `tests/manifest.test.ts`) and `npm run bot:shin` (section « sub-tabs of the picker »).
+
+## 28. Scale ghost: the player, transparent, at game scale (Shin Cao Runners)
+
+On the canvas of every sprite **except the character's own pieces** (body, mouth, eyes, brows, hair, shoes, pants, shirt, chain, accessory), a transparent copy of the player is drawn at the size it has **in the game**, with a dashed outline and a label (« Personnage 1,1 × 1,85 m »). It shows at which scale to draw: an obstacle, an enemy, a car, a coin, an aura… The 🧍 button of the left toolbar turns it on/off.
+
+How the size is computed: in the game, every sprite is stretched to its `worldSize` (metres). So one metre = `frame width / world width` pixels horizontally and `frame height / world height` vertically, for THAT sprite. The player (1,1 × 1,85 m) is drawn with those pixels per metre, feet on the bottom edge of the frame, centred on the sprite's anchor. If you resize the frame, the ghost follows. Sprites without a game size (UI icons, building fronts, the sky) get no ghost: there is no scale to show.
+
+**Character pieces** (mouth, eyes, brows, hair, shoes, pants, shirt, chain, accessory) get the other kind of ghost: the **body** (`layer.body.base`, same animation frame) is shown behind them, transparent, so you see where to draw clothes, hair and accessories. The body itself has no ghost. Same 🧍 button; if the body is not imported/drawn yet, a grey silhouette stands in. Opacity: `CONFIG.reference.alpha`; which piece is the base: the first layer of `layers` in adapter.json (`skinRef` is set in `manifest-adapter.ts`).
+
+The scale ghost is made from the character pieces you have already imported or drawn (front view); until you have any, a plain grey silhouette is shown.
+
+### Files
+| What | File |
+|---|---|
+| Which pieces make the ghost (Shin) | `src/games/shin-cao-runners/scale.ts` → `SHIN_SCALE_LAYERS` |
+| Size / anchor / frame of the character (read from the game's adapter.json `character`) | `src/engine/manifest-adapter.ts` → `scaleReferenceFrom` |
+| Geometry (pure, tested) and drawing | `src/modules/sprite-editor/canvas/scale-ref.ts` |
+| Opacity, outline colour, label size, silhouette colour | `src/config/index.ts` → `scaleRef` |
+| Which sprites are excluded (character pieces) | `excludeGroups` in `scaleReferenceFrom` (default `['layer']`) |
+| The 🧍 button | `src/modules/sprite-editor/ui/shell.ts` (search `scale-ghost`) |
+| Type `ScaleReferenceDef` | `src/shared/types.ts` |
+
+### Example A — make the ghost fainter or stronger
+`src/config/index.ts`: `scaleRef: { alpha: 0.4, ... }` → `0.2` (fainter) or `0.7`.
+
+### Example B — show the ghost in a hoodie and boots
+`scale.ts`: replace `'layer.shirt.tee'` by `'layer.shirt.hoodie'` and `'layer.shoes.sneakers'` by `'layer.shoes.boots'`. Only imported/drawn pieces are used.
+
+### Example C — hide the dashed outline and the label
+`scale-ref.ts`, function `drawScaleReference`: delete the lines after `g.globalAlpha = c.outlineAlpha` (outline and `fillText`).
+
+### Example D — show another piece behind the clothes (e.g. the hair behind a cap)
+Set `skinRef` for that slot in `manifest-adapter.ts` (the block « Every other piece is drawn on top of the base layer »), or give the piece its own `skinRef` there.
+
+### Example E — another game
+Any game whose adapter.json has a `character` section with `worldSize` gets the ghost for free. Black Boy Go! keeps its own reference (body behind equipment).
+
+### Tests for this feature
+`npm test` (`tests/scale-ref.test.ts`: exact pixel geometry, which sprites get it, body reference of the pieces) and `npm run bot:shin` (section « scale ghost »).

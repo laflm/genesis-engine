@@ -1,7 +1,7 @@
-import type { AdapterData, AnimState, AssetSpec, CharacterDef, CharacterLayerDef, SheetLayout } from '../shared/types';
+import type { AdapterData, AnimState, AssetSpec, CharacterDef, CharacterLayerDef, ScaleReferenceDef, SheetLayout } from '../shared/types';
 
 /**
- * Reads a game's `genesis/adapter.json` (format "genesis-adapter", version 1 or 2) and turns it into AdapterData.
+ * Reads a game's `genesis/adapter.json` (format "genesis-adapter", version 1, 2 or 3; v3 adds game data sections that sprite editing ignores) and turns it into AdapterData.
  * This is how a game describes its graphics to GENESIS Engine without any game code in the core
  * (see charter section 7). Pure function: no DOM, testable in Node.
  *
@@ -15,7 +15,7 @@ export interface ManifestSprite {
   anchor: [number, number]; worldSize: [number, number] | null; notes: string;
 }
 export interface GenesisAdapterJson {
-  format: 'genesis-adapter'; version: 1 | 2; game: string; name?: string;
+  format: 'genesis-adapter'; version: 1 | 2 | 3; game: string; name?: string;
   pack?: { manifest?: string; installPath?: string };
   palette?: Record<string, string>;
   sprites: ManifestSprite[];
@@ -50,6 +50,22 @@ function parseCharacter(j: Partial<GenesisAdapterJson>, keys: Set<string>, warni
   return { layers, tints };
 }
 
+/**
+ * Scale reference from the `character` section (frame animations + anchor + worldSize). Default ghost = first item of every slot that
+ * is neither optional nor the equipped chain; frame = the first frame of the « front » animation (else the first animation).
+ * Returns undefined when the game declares no character world size.
+ */
+export function scaleReferenceFrom(j: Partial<GenesisAdapterJson>, character: CharacterDef | undefined): ScaleReferenceDef | undefined {
+  const c = j.character as { animations?: Record<string, ManifestAnimation>; anchor?: unknown; worldSize?: unknown } | undefined;
+  const ws = c?.worldSize, an = c?.anchor;
+  if (!c || !character || !Array.isArray(ws) || ws.length !== 2 || !ws.every((v) => typeof v === 'number' && v > 0)) return undefined;
+  const anchor: [number, number] = Array.isArray(an) && an.length === 2 && an.every((v) => typeof v === 'number') ? [an[0] as number, an[1] as number] : [0.5, 1];
+  const anims = c.animations ?? {};
+  const anim = anims.front ? 'front' : Object.keys(anims)[0] ?? 'idle';
+  const layerKeys = character.layers.filter((l) => !l.optional && l.source !== 'equipped-chain').map((l) => Object.values(l.items)[0]!).filter(Boolean);
+  return { label: 'Personnage', worldSize: [ws[0] as number, ws[1] as number], anchor, anim, frameIndex: anims[anim]?.frames[0] ?? 0, layerKeys, excludeGroups: ['layer'] };
+}
+
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isPosInt = (v: unknown): v is number => isNum(v) && Number.isInteger(v) && v > 0;
 
@@ -81,7 +97,7 @@ export function adapterFromManifest(input: unknown): ManifestResult {
   const j = input as Partial<GenesisAdapterJson> | null;
   if (!j || typeof j !== 'object') fail('le fichier n\'est pas un objet JSON.');
   if (j.format !== 'genesis-adapter') fail('« format » doit valoir "genesis-adapter".');
-  if (j.version !== 1 && j.version !== 2) fail(`version ${String(j.version)} non prise en charge (cette version de GENESIS Engine lit les versions 1 et 2).`);
+  if (j.version !== 1 && j.version !== 2 && j.version !== 3) fail(`version ${String(j.version)} non prise en charge (cette version de GENESIS Engine lit les versions 1, 2 et 3).`);
   if (typeof j.game !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(j.game)) fail('« game » doit être un identifiant en minuscules (ex. "shin-cao-runners").');
   if (!Array.isArray(j.sprites) || !j.sprites.length) fail('« sprites » est vide ou absent.');
   const warnings: string[] = [];
@@ -111,13 +127,19 @@ export function adapterFromManifest(input: unknown): ManifestResult {
     if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) palette[k] = v.toLowerCase(); else warnings.push(`palette.${k} ignorée (couleur #rrggbb attendue).`);
   }
   const character = parseCharacter(j, keys, warnings);
+  // Character pieces know their slot (body, shoes…): the picker uses it to split « Personnage » from « Équipement ».
+  for (const l of character?.layers ?? []) for (const key of Object.values(l.items)) { const spec = specs.find((x) => x.key === key); if (spec) spec.slot = l.slot; }
+  // Every other piece is drawn on top of the base layer (the first one, normally the body): it is shown behind them as a reference.
+  const baseKey = character ? Object.values(character.layers[0]!.items)[0] : undefined;
+  if (baseKey) for (const l of character!.layers.slice(1)) for (const key of Object.values(l.items)) { const spec = specs.find((x) => x.key === key); if (spec) spec.skinRef = baseKey; }
+  const scaleRef = scaleReferenceFrom(j, character);
   const installPath = (j.pack?.installPath ?? 'public/assets/pack/').replace(/\/+$/, '');
   const data: AdapterData = {
     id: j.game, name: typeof j.name === 'string' && j.name ? j.name : titleCase(j.game),
     exportDir: installPath, packFile: j.pack?.manifest ?? 'pack.json', packFormat: 'genesis-pack', palette,
     anims: {}, layerOrder: [], slots: [], skins: [], playerSkin: '', items: [], fixedSprites: [],
     itemSheetPrefix: 'item_', iconPrefix: 'icon_', iconSize: { w: 64, h: 64 },
-    customSpecs: specs, ...(character ? { character } : {}),
+    customSpecs: specs, ...(character ? { character } : {}), ...(scaleRef ? { scaleReference: scaleRef } : {}),
     selectAnimation(s: AnimState): string { return s.name ?? 'idle'; },
     frameFor(anim, t, _swing, spec): number {
       const d = spec?.layout?.anims[anim];

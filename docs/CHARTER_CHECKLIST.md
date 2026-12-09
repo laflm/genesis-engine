@@ -11,6 +11,8 @@ Source of truth: `claude/charte-genesis-arcade.md` in the GENESIS ARCADE project
 | Step-by-step modification guide, updated each evolution | `docs/GUIDE_MODIFICATIONS.md` | this folder |
 | Lower-case file names, no spaces | Export validation + tests | `export/validate.ts` |
 | Code and technical docs in English | New files are in English. Older Engine files still contain French comments and a French UI (the Engine UI language is not covered by the 5-language rule, which targets the games). Migration to English comments is NOT done yet | see report |
+| Sprite picker sub-tabs by sprite type (character / equipment / obstacles / UI…) | Per-game list in `tabs.ts`; default = one tab per category | `src/games/<game>/tabs.ts`, `src/modules/sprite-editor/asset-tabs.ts`, GUIDE section 27 |
+| Scale reference (player ghost at game scale on other sprites) | Built from adapter.json `character`; pieces in `scale.ts`; style in `CONFIG.scaleRef` | `src/modules/sprite-editor/canvas/scale-ref.ts`, GUIDE section 28 |
 | Switching game/tool from inside a tool | « ⇄ Jeu / outil » button in each top bar, list built from the registry | `src/ui/switcher.ts`, GUIDE section 26 |
 | Level editing without code (content pack) | The Level Editor reads/writes the game's `content.json` (levels + texts) and passes every other section through untouched; the game declares what the editor offers in `levels` on its adapter | `src/modules/level-editor/`, `src/games/<game>/levels.ts`, GUIDE section 25 |
 | Quality gate at each delivery | typecheck, unit tests, local build, Playwright bots, then deliver with an honest list of what was and was not verified | package.json scripts |

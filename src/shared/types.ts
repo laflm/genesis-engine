@@ -17,6 +17,27 @@ export interface LayoutCell { col: number; row: number }
  */
 export interface SheetLayout { cols: number; rows: number; anims: Record<string, { cells: LayoutCell[]; fps: number }> }
 
+/** Sub-tab of the asset picker (sprite editor). A sprite belongs to the first tab whose filters it matches. */
+export interface AssetTabDef { id: string; label: string; /** `AssetSpec.category` values (omit = any) */ categories?: string[]; /** `AssetSpec.slot` values (omit = any) */ slots?: string[] }
+
+/**
+ * Scale reference: a transparent « ghost » of the player drawn on the canvas of every other sprite, at the size it has in the game,
+ * so the artist sees at which scale to draw. Built from the adapter's `character` section (see engine/manifest-adapter.ts).
+ */
+export interface ScaleReferenceDef {
+  label: string;
+  /** Size of the character in the game (metres) = the `worldSize` of its frames. */
+  worldSize: [number, number];
+  /** Anchor of the character frame (0..1), e.g. [0.5, 1] = feet at the bottom centre. */
+  anchor: [number, number];
+  /** Which frame of which animation is shown (the one facing the camera). */
+  anim: string; frameIndex: number;
+  /** Sprite keys stacked (lowest first) to draw the ghost. Missing/empty ones are skipped; none = plain silhouette. */
+  layerKeys: string[];
+  /** Sprite groups that never get the ghost (the character's own pieces). */
+  excludeGroups: string[];
+}
+
 export interface ItemDef { id: string; name: string; slot?: string }
 
 export interface FixedSpriteDef {
@@ -138,6 +159,12 @@ export interface AdapterData {
   palette?: Record<string, string>;
   /** Layered character (adapter v2). Preview shows a look panel when set. */
   character?: CharacterDef;
+  /** Transparent player ghost at game scale on every non-character sprite (see ScaleReferenceDef). */
+  scaleReference?: ScaleReferenceDef;
+  /** Sub-tabs of the asset picker. Omitted = one tab per sprite category (see sprite-editor/asset-tabs.ts). */
+  assetTabs?: AssetTabDef[];
+  /** Display names of character slots (second-level chips in the picker), e.g. { shoes: 'Chaussures' }. */
+  slotLabels?: Record<string, string>;
   /** Choix de l'animation à partir de l'état (copie de la logique du jeu). */
   selectAnimation(s: AnimState): string;
   /** Frame de l'animation d'attaque selon le temps restant (copie de la logique du jeu). */

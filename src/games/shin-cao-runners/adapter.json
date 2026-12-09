@@ -1,6 +1,6 @@
 {
  "format": "genesis-adapter",
- "version": 2,
+ "version": 3,
  "game": "shin-cao-runners",
  "pack": {
   "format": "genesis-pack",
@@ -422,6 +422,32 @@
    "notes": "Aura around the player during the invincible dash (transparent centre)."
   },
   {
+   "key": "fx.shield",
+   "file": "fx_shield.png",
+   "category": "fx",
+   "frameWidth": 96,
+   "frameHeight": 160,
+   "frames": 2,
+   "animations": {
+    "pulse": {
+     "frames": [
+      0,
+      1
+     ],
+     "fps": 6
+    }
+   },
+   "anchor": [
+    0.5,
+    1
+   ],
+   "worldSize": [
+    1.5,
+    2.1
+   ],
+   "notes": "Bubble around the player while the shield bonus is on (transparent centre)."
+  },
+  {
    "key": "vehicle.car",
    "file": "vehicle_car.png",
    "category": "vehicle",
@@ -446,6 +472,112 @@
     1.6
    ],
    "notes": "Stolen car driven by the player, seen from behind; frames 0-1 = exhaust/wheel flicker."
+  },
+  {
+   "key": "pickup.coin",
+   "file": "pickup_coin.png",
+   "category": "pickup",
+   "frameWidth": 48,
+   "frameHeight": 48,
+   "frames": 4,
+   "animations": {
+    "spin": {
+     "frames": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fps": 10
+    }
+   },
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "worldSize": [
+    0.55,
+    0.55
+   ],
+   "notes": "Shincao coin turning on itself (4 frames: face, three-quarter, edge, three-quarter). Anchor at its centre."
+  },
+  {
+   "key": "pickup.magnet",
+   "file": "pickup_magnet.png",
+   "category": "pickup",
+   "frameWidth": 64,
+   "frameHeight": 64,
+   "frames": 2,
+   "animations": {
+    "glow": {
+     "frames": [
+      0,
+      1
+     ],
+     "fps": 4
+    }
+   },
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "worldSize": [
+    0.8,
+    0.8
+   ],
+   "notes": "Magnet bonus floating above the road (frame 1 = glow). Also shown in the HUD."
+  },
+  {
+   "key": "pickup.shield",
+   "file": "pickup_shield.png",
+   "category": "pickup",
+   "frameWidth": 64,
+   "frameHeight": 64,
+   "frames": 2,
+   "animations": {
+    "glow": {
+     "frames": [
+      0,
+      1
+     ],
+     "fps": 4
+    }
+   },
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "worldSize": [
+    0.8,
+    0.8
+   ],
+   "notes": "Shield bonus (absorbs one hit). Frame 1 = glow. Also shown in the HUD."
+  },
+  {
+   "key": "pickup.doubler",
+   "file": "pickup_doubler.png",
+   "category": "pickup",
+   "frameWidth": 64,
+   "frameHeight": 64,
+   "frames": 2,
+   "animations": {
+    "glow": {
+     "frames": [
+      0,
+      1
+     ],
+     "fps": 4
+    }
+   },
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "worldSize": [
+    0.8,
+    0.8
+   ],
+   "notes": "Double coins bonus (\"x2\"). Frame 1 = glow. Also shown in the HUD."
   },
   {
    "key": "scenery.facade_a",
@@ -600,6 +732,28 @@
    ],
    "worldSize": null,
    "notes": "Icon next to the pursuit gauge."
+  },
+  {
+   "key": "icon.revive",
+   "file": "icon_revive.png",
+   "category": "ui",
+   "frameWidth": 64,
+   "frameHeight": 64,
+   "frames": 1,
+   "animations": {
+    "idle": {
+     "frames": [
+      0
+     ],
+     "fps": 1
+    }
+   },
+   "anchor": [
+    0,
+    0
+   ],
+   "worldSize": null,
+   "notes": "Special revive item (shop, inventory, \"Continue?\" screen)."
   },
   {
    "key": "layer.body.base",
@@ -2427,6 +2581,76 @@
   }
  ],
  "entities": {
+  "obstacles": {
+   "barrier": {
+    "sprite": "obstacle.barrier",
+    "avoid": "jump",
+    "vehicle": null
+   },
+   "cone": {
+    "sprite": "obstacle.cone",
+    "avoid": "jump",
+    "vehicle": null
+   },
+   "sign": {
+    "sprite": "obstacle.sign",
+    "avoid": "slide",
+    "vehicle": null
+   },
+   "van": {
+    "sprite": "obstacle.van",
+    "avoid": "block",
+    "vehicle": null
+   },
+   "roadblock": {
+    "sprite": "obstacle.roadblock",
+    "avoid": "block",
+    "vehicle": null
+   },
+   "parked": {
+    "sprite": "obstacle.parked_car",
+    "avoid": "block",
+    "vehicle": "car"
+   }
+  },
+  "enemies": {
+   "agent": {
+    "sprite": "enemy.agent",
+    "avoid": "block"
+   },
+   "gunner": {
+    "sprite": "enemy.gunner",
+    "avoid": "block"
+   },
+   "drone": {
+    "sprite": "enemy.drone",
+    "avoid": "slide"
+   },
+   "shield": {
+    "sprite": "enemy.shield",
+    "avoid": "block"
+   }
+  },
+  "chains": {
+   "spark": {
+    "icon": "icon.chain_spark",
+    "projectile": "projectile.spark",
+    "attack": "projectile",
+    "wear": "layer.chain.spark"
+   },
+   "breaker": {
+    "icon": "icon.chain_breaker",
+    "projectile": "projectile.breaker",
+    "attack": "projectile",
+    "wear": "layer.chain.breaker"
+   },
+   "phantom": {
+    "icon": "icon.chain_phantom",
+    "projectile": null,
+    "attack": "dash",
+    "wear": "layer.chain.phantom"
+   }
+  },
   "vehicles": {
    "car": {
     "drive": "vehicle.car",
@@ -2434,6 +2658,47 @@
      "obstacle.parked_car"
     ]
    }
+  },
+  "pickups": {
+   "coin": {
+    "sprite": "pickup.coin",
+    "bonus": null
+   },
+   "magnet": {
+    "sprite": "pickup.magnet",
+    "bonus": "magnet"
+   },
+   "shield": {
+    "sprite": "pickup.shield",
+    "bonus": "shield"
+   },
+   "doubler": {
+    "sprite": "pickup.doubler",
+    "bonus": "doubler"
+   }
+  },
+  "bonuses": {
+   "magnet": {
+    "icon": "pickup.magnet",
+    "duration": 8
+   },
+   "shield": {
+    "icon": "pickup.shield",
+    "duration": 12
+   },
+   "doubler": {
+    "icon": "pickup.doubler",
+    "duration": 10
+   }
+  },
+  "specialItems": {
+   "revive": {
+    "icon": "icon.revive"
+   }
+  },
+  "effects": {
+   "dash": "fx.dash",
+   "shield": "fx.shield"
   }
  },
  "character": {

@@ -5,6 +5,7 @@ import { drawSelectionOverlay, hasSelectionVisual } from '../selection/selection
 import { session } from '../session';
 import { drawFloatOverlay, getFloating } from '../tools/lift';
 import { ctxOf, makeCanvas } from './pixels';
+import { drawScaleReference, drawSilhouette } from './scale-ref';
 import * as vm from './viewMath';
 
 /** Vue principale : zoom/pan, rendu de la frame, onion skin, référence, original, guides. */
@@ -72,11 +73,14 @@ export class CanvasView {
     { const c = Math.cos(v.rot) * dpr * v.zoom, sn = Math.sin(v.rot) * dpr * v.zoom; g.setTransform(c, sn, -sn, c, dpr * v.x, dpr * v.y); }
     g.imageSmoothingEnabled = v.zoom < CONFIG.view.pixelGridZoom; // lissé tant qu'on ne zoome pas très fort
     if (this.checker) { g.save(); g.scale(1 / v.zoom, 1 / v.zoom); g.fillStyle = this.checker; g.fillRect(0, 0, a.w * v.zoom, a.h * v.zoom); g.restore(); }
-    // Référence : le corps du joueur derrière un équipement.
+    // Référence : le corps du joueur derrière un équipement (ou une pièce du personnage : vêtement, cheveux, accessoire…).
     if (session.showReference && a.spec.skinRef) {
       const body = session.project.assets.get(a.spec.skinRef), bf = body?.anims[session.anim]?.[session.frameIdx];
       if (body && bf) drawFrame(g, bf, body.w, body.h, CONFIG.reference.alpha);
+      else drawSilhouette(g, { x: 0, y: 0, w: a.w, h: a.h }, CONFIG.reference.alpha);   // body not imported/drawn yet
     }
+    // Scale ghost: the player at game scale (adapter.scaleReference), on every sprite except the character's own pieces.
+    drawScaleReference(g, a, v.zoom);
     // Onion skin : frames voisines.
     if (session.onion && session.frames.length > 1) {
       const n = session.frames.length;

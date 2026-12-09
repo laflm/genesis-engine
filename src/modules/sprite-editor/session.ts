@@ -24,6 +24,8 @@ export class Session {
   showOriginal = false;
   showGuides = true;
   showReference = true;
+  /** Transparent player at game scale (adapter.scaleReference) on non-character sprites. */
+  showScale = true;
   moveAllLayers = false;
   mode: string = CONFIG.modes[0].id;
   clipboard: LayerClip | null = null;
