@@ -4,6 +4,7 @@ import { CONTENT_EDITOR } from '../config';
 import { clone } from '../model';
 import type { ContentSession } from '../session';
 import { node, type Ctx } from './node';
+import { titleScreenBody } from '../title-screen';
 
 /** Collection (items, enemies, themes...): the list of keys on the left, the form of the selected entry on the right. */
 function collection(ctx: Ctx, info: SectionInfo): HTMLElement {
@@ -79,6 +80,7 @@ export function sectionBody(ctx: Ctx, info: SectionInfo): HTMLElement {
   let body: HTMLElement;
   if (info.kind === 'collection' && isObj(value)) body = collection(ctx, info);
   else if (info.kind === 'texts') body = texts(ctx);
+  else if (info.id === 'titleScreen' && isObj(value)) body = titleScreenBody(ctx, value, label);
   else body = node(ctx, [info.id], value, label, undefined, false);
   return h('div', {}, head, body, h('div', { class: 'ce-foot' }, drop));
 }

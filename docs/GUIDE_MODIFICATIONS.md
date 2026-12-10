@@ -538,7 +538,7 @@ Display name: `title` of the game's adapter.json (bundled: `name` in `src/games/
 
 **How to use it:** copy `genesis/adapter.json` of the game to the start screen (« Importer un adaptateur »). The bundled SYSTEM CRUSHERS adapter (hand-written) stays as the fallback.
 
-**Not done yet** (listed in the game's PATCH_NOTES « Changes needed in GENESIS Engine »): the title-screen editor with a live preview (the title screen can already be edited as a form, see section 33). Levels stay in the Level Editor.
+The title-screen editor with a live preview is done (section 35). Levels stay in the Level Editor.
 
 ### Example A — new optional picture
 In the game's adapter.json add to `optionalSprites`: `{"key": "fx_spark", "file": null, "category": "effect", "frameWidth": 128, "frameHeight": 128, "columns": 8, "rows": 1, "layout": "strip", "anchor": [0.5, 0.5]}` and re-import: `fx/spark.png` appears in the picker.
@@ -637,3 +637,27 @@ In `placement.ts` extend `FitMode`/`computePlacement` (a new `case`), then add `
 `LAYER_IMPORT.maxSidePx = 12000` (careful: iPad canvas memory).
 ### Example D — remove the button
 Delete the `btn('🖼 Image', …)` line in `layers/panel.ts`; the module stays self-contained.
+
+## 35. Title-screen editor (live 800×450 preview in the Content Editor)
+
+Content Editor → tab **Écran de titre**: above the generic form, an 800×450 preview shows what the pack describes (sky + ground from the theme / `background` colours / identity colours, logo text lines, characters, pictures). **Drag** the logo, a character or a picture to move it: x and y are written together (ONE undo step; Ctrl/Cmd+Z also works outside text fields). **＋ Personnage / ＋ Image** append a default entry. The form below stays the source of truth (every field, including `hint`, `menu`, `equip`…) and the preview redraws after every change.
+
+Honest limits: the preview is APPROXIMATE. Characters are blue silhouettes (feet on y, centred on x, width/height from `TITLE_EDITOR.character` × `scale`, an eye shows `face`); pictures and the background/logo image are dashed frames with their name (the real files are not loaded); a level theme that is not in the pack is only named (the game owns its colours); sway / bob / scroll animations are not played. While at least one picture is set, characters are drawn faded and cannot be picked (same rule as the game: `hideCharactersWithImages`). Unchecking that flag removes the key (the game then uses its own default, which hides them): to show characters, remove the pictures.
+
+Where to change things (module `src/modules/content-editor/title-screen/`):
+| What | File |
+|---|---|
+| Screen size, default values, silhouette size, new-entry templates, drag snap / margin, preview colours | `config.ts` → `TITLE_EDITOR` |
+| Pack → scene, hit-test, drag result (pure, unit-tested) | `layout.ts` |
+| Drawing + drag handling | `preview.ts` |
+| Tab body (preview + buttons + form) and where it is plugged | `index.ts`; one line in `ui/section.ts` (`info.id === 'titleScreen'`) |
+| Undo/redo keys | `content-editor/index.ts` (`onKey`) |
+
+### Example A — snap to a 10 px grid
+`TITLE_EDITOR.snapPx = 10`.
+### Example B — bigger default silhouette
+`TITLE_EDITOR.character = { w: 48, h: 80 }` (only changes the preview and hit boxes, not the game).
+### Example C — a new character starts on the right
+`TITLE_EDITOR.newCharacter.x = 600` and `face: -1`.
+### Example D — use the same editor for another game's title screen
+Keep the same `titleScreen` field names in its adapter `content.schema`; otherwise adapt `layout.ts → buildScene` (the only place that knows the pack shape).

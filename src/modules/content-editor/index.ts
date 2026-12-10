@@ -9,6 +9,7 @@ import { buildShell } from './ui/shell';
  * over its own data. Enabled for any game whose adapter declares `content`. Levels stay in the Level Editor.
  */
 let active: ContentSession | undefined;
+let onKey: ((e: KeyboardEvent) => void) | undefined;
 export const contentEditor: ToolModule = {
   id: 'content-editor', label: 'Éditeur de contenu', status: 'ready',
   supports: (a: GameAdapter) => !!a.content,
@@ -20,7 +21,15 @@ export const contentEditor: ToolModule = {
     // Debug handle for the test bots (tests/bot/e2e_content.py).
     Object.defineProperty(window, '__genesisContent', { configurable: true, get: () => session });
     buildShell(host, session);
+    // Ctrl/Cmd+Z = undo, Ctrl/Cmd+Shift+Z or Ctrl+Y = redo (ignored while typing in a field: the browser undoes the text there).
+    onKey = (e: KeyboardEvent): void => {
+      const t = e.target as HTMLElement | null; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); session.history.undo(); } else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); session.history.redo(); }
+    };
+    window.addEventListener('keydown', onKey);
   },
-  unmount() { void active?.flush(); active = undefined; },
+  unmount() { void active?.flush(); active = undefined; if (onKey) window.removeEventListener('keydown', onKey); onKey = undefined; },
 };
 registerTool(contentEditor);

@@ -18,7 +18,8 @@
     "extract:items": "node scripts/extract-items.mjs",
     "bot:sheetgrid": "python3 tests/bot/e2e_sheetgrid.py",
     "bot:content": "python3 tests/bot/e2e_content.py",
-    "bot:layerimport": "python3 tests/bot/e2e_layerimport.py"
+    "bot:layerimport": "python3 tests/bot/e2e_layerimport.py",
+    "bot:titlescreen": "python3 tests/bot/e2e_titlescreen.py"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
