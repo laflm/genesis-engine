@@ -1,5 +1,6 @@
 import { readZip, writeZip, type ZipEntry } from '../../core/zip';
 import { adapterAtQuality, qualityOf } from '../../engine/quality';
+import { withSheetOverrides, type SheetOverrides } from '../../engine/sheet-overrides';
 import type { GameAdapter, GenesisPackJson, PackJson, Quality, SkinDef } from '../../shared/types';
 import { canvasToPng, decodeImage } from './canvas/pixels';
 import { bumpLayerId, createAsset, type Asset, type Frame, type Layer } from './model';
@@ -10,7 +11,7 @@ import { Project } from './project';
 const VERSION = 1;
 interface LayerMeta { id: number; name: string; visible: boolean; opacity: number; locked: boolean; blend?: string; file: string }
 interface AssetMeta { key: string; status: AssetStatus; w: number; h: number; original: string | null; anims: Record<string, LayerMeta[][]> }
-interface ProjectMeta { version: number; gameId: string; name: string; customSkins: SkinDef[]; basePack: PackJson | null; basePackGenesis?: GenesisPackJson | null; palette?: Record<string, string>; /** picture quality of the saved sprites (absent = standard) */ quality?: Quality; assets: AssetMeta[] }
+interface ProjectMeta { version: number; gameId: string; name: string; customSkins: SkinDef[]; basePack: PackJson | null; basePackGenesis?: GenesisPackJson | null; palette?: Record<string, string>; /** picture quality of the saved sprites (absent = standard) */ quality?: Quality; /** edited sheet grids (standard quality only) */ sheetOverrides?: SheetOverrides; assets: AssetMeta[] }
 
 export async function serializeProject(p: Project): Promise<Uint8Array> {
   const files: ZipEntry[] = [];
@@ -30,7 +31,7 @@ export async function serializeProject(p: Project): Promise<Uint8Array> {
     if (a.original) { original = `originals/${a.key}.png`; files.push({ path: original, data: await canvasToPng(a.original) }); }
     metas.push({ key: a.key, status: a.status, w: a.w, h: a.h, original, anims });
   }
-  const meta: ProjectMeta = { version: VERSION, gameId: p.adapter.id, name: p.name, customSkins: p.customSkins, basePack: p.basePack ?? null, basePackGenesis: p.basePackGenesis ?? null, palette: p.palette, quality: qualityOf(p.adapter), assets: metas };
+  const meta: ProjectMeta = { version: VERSION, gameId: p.adapter.id, name: p.name, customSkins: p.customSkins, basePack: p.basePack ?? null, basePackGenesis: p.basePackGenesis ?? null, palette: p.palette, quality: qualityOf(p.adapter), ...(p.adapter.sheetOverrides ? { sheetOverrides: p.adapter.sheetOverrides } : {}), assets: metas };
   files.unshift({ path: 'project.json', data: new TextEncoder().encode(JSON.stringify(meta)) });
   return writeZip(files);
 }
@@ -45,7 +46,7 @@ export async function deserializeProject(bytes: Uint8Array, adapter: GameAdapter
   if (meta.gameId !== adapter.id) throw new Error(`Ce projet est pour le jeu « ${meta.gameId} », pas « ${adapter.id} ».`);
   // The project is read at the quality it was saved in (the sheets of a 2K project are 2K sheets).
   const q: Quality = meta.quality === '2k' ? '2k' : 'standard';
-  adapter = adapterAtQuality(adapter, q);
+  adapter = q === '2k' ? adapterAtQuality(adapter, q) : withSheetOverrides(adapter, meta.sheetOverrides ?? {});
   const p = new Project(adapter);
   p.name = meta.name; p.customSkins = meta.customSkins; p.basePack = meta.basePack ?? undefined; p.basePackGenesis = meta.basePackGenesis ?? undefined; p.palette = meta.palette ?? {};
   for (const am of meta.assets) {

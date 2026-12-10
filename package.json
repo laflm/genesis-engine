@@ -15,7 +15,10 @@
     "bot:shin": "python3 tests/bot/e2e_shin.py",
     "bot:levels": "python3 tests/bot/e2e_levels.py",
     "bot:crushers": "python3 tests/bot/e2e_crushers.py",
-    "extract:items": "node scripts/extract-items.mjs"
+    "extract:items": "node scripts/extract-items.mjs",
+    "bot:sheetgrid": "python3 tests/bot/e2e_sheetgrid.py",
+    "bot:content": "python3 tests/bot/e2e_content.py",
+    "bot:layerimport": "python3 tests/bot/e2e_layerimport.py"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

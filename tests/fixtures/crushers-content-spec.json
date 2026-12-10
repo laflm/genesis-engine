@@ -1,0 +1,28 @@
+{
+ "format": "bbg-content", "version": 1, "installPath": "content/content.json", "tryUrl": "?content=<url of a json>",
+ "schema": {
+  "items": {"key": "item id", "fields": {"slot": "enum slots | absent = not equippable", "stats": "{stat:number} (enum stats)", "color": "#rrggbb (drawn gear)", "look": "enum looks.<slot>", "price": "number (gold)", "shop": "1 = sold in shops", "set": "boss set id", "abil": "enum abilities (granted while equipped)", "pot": "1 = consumable", "effect": "{heal:number|\"full\", buff:{stat|\"all\":number}, time:seconds}", "mat": "1 = crafting material"}},
+  "removeItems": "[item ids] removed from the game",
+  "enemies": {"key": "enemy id", "fields": {"skin": "enum skins (or a sheet key of the pack)", "col": "#rrggbb tint", "base": "{str,def,spd,haste,int,acc}", "hpMul": "number (HP multiplier)", "xp": "number", "gold": "[min,max]", "drops": "{itemId:chance 0..1}", "pat": "enum patterns (behaviour / boss attacks)", "boss": "1 = boss (big HP bar, intro, ends the level)", "ranged": "1 = shoots", "guard": "1 = blocks frontal hits", "split": "1 = splits on death", "sc": "size multiplier"}},
+  "levels": {"type": "list", "fields": {"lvl": "enemy level of stage 1"}},
+  "themes": {"key": "theme id", "fields": {"sky": "{top,bottom (#colors), image (sprite key, optional)}", "buildings": "{colors:[...],windows,trim|null,count}", "ground": "{color,line,marks,top}"}},
+  "obstacles": {"key": "barrier type", "fields": {"hits": "1..3", "width": "px", "gold": "[min,max] per coin (3 coins)", "colors": "{body,dark,stripe,post,bolt,edge} (drawing)"}},
+  "obstacleRules": "{chance (one barrier per normal stage), secondChance, longStage (px)}",
+  "abilityFx": {"key": "ability id", "fields": {"tint": "#color (all effects + projectiles of the spell)", "scale": "size multiplier", "speed": "animation speed multiplier"}},
+  "hud": "canvas HUD layout: every element {show,x,y,w,h,size,colors}",
+  "titleScreen": {"fields": {"background": "{theme (\"\" or enum themes), scroll px/s, image (sprite key)}", "images": "list [{image, x, y, w, h, alpha 0..1, bob, bobSpeed}]", "hideCharactersWithImages": "true = characters hidden while images has a picture", "characters": "list [{skin: enum skins, equip:{slot:itemId}, x, y, face 1|-1, scale, sway, swaySpeed}]", "hint": "{show, size, color, y}"}},
+  "identity": "{title,titleLines[2],titleColors[2],colors:{bg,fg,panel,accent},fonts:{title,body}}",
+  "texts": "{language:{\"flat.key\":\"text\"}} every text of the game"
+ },
+ "enums": {
+  "slots": ["weapon", "shield", "head", "body", "foot", "talisman"],
+  "stats": ["str", "def", "spd", "haste", "int", "acc", "chance"],
+  "patterns": ["mega", "charge", "ceo", "fly", "bomber", "bomb", "medic", "wander"],
+  "skins": ["flyer", "pinata", "hero", "robot", "boss", "citizen"],
+  "abilities": ["melee", "block", "magic", "dash", "heal", "storm", "fire", "meteor", "drain"],
+  "effectKinds": ["slash", "ring", "burst", "plus", "bolt"],
+  "themes": ["day", "sewer", "tower", "night"],
+  "languages": ["en", "fr"],
+  "looks": {"head": ["cap", "helm", "crown"], "body": ["plain", "cape"], "shield": ["kite", "round"], "weapon": ["sword", "sun", "bolt", "lance", "axe", "wand"]}
+ }
+}

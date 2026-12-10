@@ -3,11 +3,12 @@ import { CONFIG } from './config';
 import type { ToolModule } from './shared/types';
 import { getAdapter, listAdapters, listTools } from './engine/registry';
 import { registerAllGames } from './games';
+import './modules/content-editor';
 import './modules/level-editor';
 import './modules/sound-manager';
 import './modules/sprite-editor';
 import './modules/ui-editor';
-import { importAdapterJson, registerStoredAdapters } from './engine/stored-adapters';
+import { forgetStoredAdapter, importAdapterJson, registerStoredAdapters, storedAdapterIds } from './engine/stored-adapters';
 import { h, modal, pickFiles, toast } from './modules/sprite-editor/ui/dom';
 import { OPEN_EVENT } from './ui/switcher';
 
@@ -15,6 +16,7 @@ registerAllGames();
 const storedReady = registerStoredAdapters().catch(() => []);
 const root = document.getElementById('app')!;
 const LAST = 'genesis.lastGame';
+let stored: string[] = [];
 let current: ToolModule | undefined;
 
 /** Écran de démarrage : on choisit un jeu ; l'outil se charge avec l'adaptateur de CE jeu. */
@@ -40,6 +42,7 @@ function startScreen(): void {
     h('div', { class: 'cards' }, ...listAdapters().map((a) => h('div', { class: 'card-col' },
       h('button', { class: 'card', 'data-game': a.id, onclick: () => void openGame(a.id) }, h('strong', {}, a.name), h('small', {}, a.skins.length || a.items.length ? `${a.skins.length} skins · ${a.items.length} items` : `${a.specs.length} sprites`)),
       // Other tools that support this game (the default tool opens from the card itself).
+      ...(stored.includes(a.id) ? [h('button', { class: 'btn', 'data-game': a.id, 'data-action': 'builtin-adapter', title: 'Cet adaptateur vient d\'un adapter.json importé : revenir à celui fourni avec GENESIS Engine', onclick: () => void forgetStoredAdapter(a.id).then(() => location.reload()) }, '↺ Adaptateur intégré')] : []),
       ...listTools().filter((t) => t.status === 'ready' && t.id !== CONFIG.defaultTool && t.supports(a)).map((t) => h('button', { class: 'btn', 'data-game': a.id, 'data-tool': t.id, onclick: () => void openGame(a.id, t.id) }, t.label))))),
     h('div', { class: 'start-actions' }, h('button', { class: 'btn', 'data-action': 'import-adapter', onclick: () => void importAdapter() }, 'Importer un adaptateur (adapter.json)')),
     h('p', { class: 'hint' }, 'Outils : ' + listTools().map((t) => `${t.label}${t.status === 'ready' ? '' : ' (bientôt)'}`).join(' · ')));
@@ -49,7 +52,7 @@ function startScreen(): void {
 async function importAdapter(): Promise<void> {
   const f = (await pickFiles())[0]; if (!f) return;
   try {
-    const { adapter, warnings } = await importAdapterJson(await f.text());
+    const { adapter, warnings } = await importAdapterJson(await f.text()); stored = await storedAdapterIds();
     startScreen();
     modal('Adaptateur importé', h('div', {}, h('p', {}, `${adapter.name} : ${adapter.specs.length} sprites, ${Object.keys(adapter.palette ?? {}).length} couleurs.`),
       ...(warnings.length ? [h('p', { class: 'hint' }, 'Avertissements :'), h('ul', {}, ...warnings.map((w) => h('li', {}, w)))] : [])), [{ label: 'OK', onClick: () => {} }]);
@@ -58,7 +61,7 @@ async function importAdapter(): Promise<void> {
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const wanted = hash.get('game'), wantedTool = hash.get('tool') ?? undefined;
-void storedReady.then(() => { if (wanted && getAdapter(wanted)) void openGame(wanted, wantedTool); else startScreen(); });
+void storedReady.then(async () => { stored = await storedAdapterIds(); if (wanted && getAdapter(wanted)) void openGame(wanted, wantedTool); else startScreen(); });
 /** Tools send this event to go back to the game list. */
 window.addEventListener('genesis:home', () => startScreen());
 window.addEventListener(OPEN_EVENT, (e) => { const d = (e as CustomEvent<{ game: string; tool: string }>).detail; void openGame(d.game, d.tool); });

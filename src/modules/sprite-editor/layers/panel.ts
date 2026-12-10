@@ -3,6 +3,7 @@ import { bus } from '../../../core/events';
 import { flattenFrame, type Layer } from '../model';
 import { session } from '../session';
 import { h } from '../ui/dom';
+import { pickAndImportToLayer } from '../layer-import';
 import { addLayer, copyLayers, deleteLayer, duplicateLayers, mergeDown, moveLayer, pasteLayers, selectLayer, setLayersProp } from './actions';
 
 /**
@@ -28,7 +29,8 @@ export function createLayersPanel(host: HTMLElement): void {
 
   const head = h('div', { class: 'layers-head' },
     h('div', { class: 'row' }, btn('＋', 'Nouveau calque (au-dessus du calque actif)', addLayer), btn('⧉', 'Dupliquer les calques sélectionnés', duplicateLayers),
-      btn('⎘ Copier', 'Copier les calques sélectionnés', copyLayers), btn('📋 Coller', 'Coller au-dessus du calque actif (n\'efface rien)', pasteLayers)),
+      btn('⎘ Copier', 'Copier les calques sélectionnés', copyLayers), btn('📋 Coller', 'Coller au-dessus du calque actif (n\'efface rien)', pasteLayers),
+      btn('🖼 Image', 'Importer une image externe (PNG, JPG, WebP…) dans un calque', () => { void pickAndImportToLayer(); }, 'li-btn')),
     h('div', { class: 'row' }, btn('▲', 'Monter', () => moveLayer(1)), btn('▼', 'Descendre', () => moveLayer(-1)), btn('⤓ Fusion', 'Fusionner les calques sélectionnés (ou avec celui du dessous)', mergeDown), btn('🗑', 'Supprimer les calques sélectionnés', deleteLayer), multiBtn, count),
     h('label', { class: 'lbl' }, 'Opacité', op), h('label', { class: 'lbl' }, 'Mode de fusion', blendSel));
 

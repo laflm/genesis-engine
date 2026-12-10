@@ -538,10 +538,102 @@ Display name: `title` of the game's adapter.json (bundled: `name` in `src/games/
 
 **How to use it:** copy `genesis/adapter.json` of the game to the start screen (« Importer un adaptateur »). The bundled SYSTEM CRUSHERS adapter (hand-written) stays as the fallback.
 
-**Not done yet** (listed in the game's PATCH_NOTES « Changes needed in GENESIS Engine »): per-sheet `dims`/`anims` editor, form editors generated from `content.schema`, the title-screen editor with live preview, HUD / menu look / texts editors. Level Editor (levels, stages, bosses) is the only content tool today.
+**Not done yet** (listed in the game's PATCH_NOTES « Changes needed in GENESIS Engine »): the title-screen editor with a live preview (the title screen can already be edited as a form, see section 33). Levels stay in the Level Editor.
 
 ### Example A — new optional picture
 In the game's adapter.json add to `optionalSprites`: `{"key": "fx_spark", "file": null, "category": "effect", "frameWidth": 128, "frameHeight": 128, "columns": 8, "rows": 1, "layout": "strip", "anchor": [0.5, 0.5]}` and re-import: `fx/spark.png` appears in the picker.
 
 ### Example B — other folder for optional pictures
 `OPTIONAL_DIRS` in `src/engine/manifest-adapter.ts` (category → folder), or give `"file": "my/path.png"` in the entry.
+
+## 32. Sheet grid editor (⚙ « Grille de la feuille »)
+
+Edit, for ONE sheet, the frame size, the anchor, the columns / rows and the animation table (row, first column, number of frames, fps).
+
+- Open a sheet, click **⚙** in the left toolbar (only shown for sheets, in Standard quality).
+- Existing drawings are kept (same animation name + same frame index), re-aligned on the anchor; new frames are empty; removed frames / animations are lost (the history is reset).
+- **Rétablir les valeurs du jeu** goes back to the game's grid. The edit is saved with the project (`project.json` → `sheetOverrides`).
+- Export: the classic pack (SYSTEM CRUSHERS) gets `dims[key] = {w,h,fw,fh,ax,ay,cols,rows}` and `anims[key][name] = {row,start,n,frames,fps}` (union of the two shapes the game docs mention); the genesis pack (Shin Cao Runners) gets `anchorPx`, `columns` and `animations` on that sprite. Only edited sheets get them.
+- Not available in 2K (change the quality back first; the quality selector refuses while a grid is edited).
+
+Where to change things:
+| What | File |
+|---|---|
+| Rules (what is valid, max 4096 px) | `src/engine/sheet-overrides.ts` → `validateOverride`, `MAX_SHEET_PX` |
+| How an override changes a spec / adapter | same file → `specWithOverride`, `withSheetOverrides` |
+| What happens to the drawings | `src/modules/sprite-editor/sheet-apply.ts` → `applyOverrides`, `realign` |
+| The dialog | `src/modules/sprite-editor/ui/sheet-dialog.ts` |
+| Toolbar button | `ui/shell.ts` → `renderTools` (`data-action="sheet-grid"`) |
+| What is written in pack.json | `export/pack.ts` (`buildPack`, `buildGenesisPack`) |
+
+### Example A — allow bigger sheets
+In `sheet-overrides.ts` change `MAX_SHEET_PX = 4096` to `8192` (and the same limit in `export/validate.ts` if the game accepts it).
+
+### Example B — also keep the old drawings anchored at the top-left instead of the anchor
+In `sheet-apply.ts` replace `dx`/`dy` by `0`.
+
+### Example C — move the button
+In `ui/shell.ts` the `...(canEditSheet() ? [h('button', … '⚙')] : [])` block inside `renderTools`: cut and paste it elsewhere (e.g. in the top bar).
+
+### Example D — scattered animations
+Animations whose frames are not consecutive on one row are not editable (the ⚙ is hidden): extend `overrideFromSpec` and `SheetAnimOverride` with an explicit list of cells.
+
+## 33. Content Editor (forms generated from the game's content schema)
+
+Tool « Éditeur de contenu » (start screen button, or ⇄ Jeu / outil). Shown for a game whose adapter.json has a `content` section (`schema` + `enums`): for SYSTEM CRUSHERS, **import the v3 adapter.json first** (the bundled adapter has no content schema).
+
+- Tabs = sections of the content pack: items, enemies, sets, themes, barrières, effects, abilityFx, abilities, hud, ui, titleScreen, identity, bossIntro, anims, texts… A « • » marks sections present in the pack; a section not in the pack means « the game keeps its own values » (button « Modifier cette section » creates it, « Retirer la section » drops it again).
+- Collections (items, enemies, themes…): keys on the left (filter, « ＋ Nouveau », duplicate, rename, delete), form on the right.
+- Controls follow the schema hint and the value: `enum X` → select (looks follow the item's slot), `#rrggbb` → colour picker + hex, `1 = …` → checkbox (unchecked removes the key), `[min,max]` → two numbers, lists → rows with ↑ ↓ ✕ and « ＋ élément » (copies the last one), objects → fold-out with « ＋ champ » (menu from the schema / stats / slots).
+- Texts: one tab per language, filter, list texts one line per entry; validation warns about texts missing in a language and `{variables}` that differ.
+- Errors (bad colour, bad key, drop chance outside 0..1, min > max) block the export; unknown enum values are warnings. Undo/redo, autosave, ⬆ Importer, ⬇ Exporter (content.json), ▶ Tester (same game address as the Level Editor).
+- Levels are NOT edited here (Level Editor). Both tools keep the other sections of the pack untouched; to keep them in sync, export from one and import into the other.
+
+Where to change things:
+| What | File |
+|---|---|
+| Which control a value gets (enum, colour, flag, pair…) | `src/engine/content-schema.ts` → `controlFor`, `KEY_ENUMS`, `OBJECT_KEYS` |
+| Tab names / order, new-entry templates, key rule | `src/modules/content-editor/config.ts` |
+| Validation rules | `src/modules/content-editor/validate.ts` |
+| Reading / writing the pack, path operations | `src/modules/content-editor/model.ts` |
+| Undo, autosave | `src/modules/content-editor/session.ts` |
+| Form rendering | `ui/node.ts` (values), `ui/section.ts` (collections, texts), `ui/shell.ts`, `ui/toolbar.ts` |
+| `content` read from adapter.json | `src/engine/manifest-adapter.ts` → `contentSpec` |
+
+### Example A — a new field in the game
+Add it to `content.schema.items.fields` in the game's adapter.json (e.g. `"rarity": "enum rarities"` + `"enums": {"rarities": [...]}`), re-import the adapter: the field is offered in « ＋ champ » with a select. No Engine code change.
+
+### Example B — a field name that must always be a select
+`KEY_ENUMS` in `content-schema.ts`: `{ theme: 'themes', skin: 'skins', ... }` → add `mood: 'moods'`.
+
+### Example C — what « ＋ Nouveau » creates
+`CONTENT_EDITOR.newEntry` in `content-editor/config.ts`: add `{ sets: { abil: 'melee' } }`.
+
+### Example D — rename a tab
+`CONTENT_EDITOR.sectionLabels.hud = 'Interface en jeu'`.
+
+## 34. Import an external image into a layer (🖼 Image)
+
+Layers panel → **🖼 Image**: pick a PNG / JPG / WebP / GIF / BMP / SVG file, then a dialog shows a live preview (current drawing faded + the image) and lets you choose:
+- **Mode**: Ajuster (contain), Remplir (cover), Étirer (stretch), Taille d'origine; **Zoom %**, **Horizontal / Vertical** alignment, **Décalage X / Y** (layer pixels).
+- **Destination**: new layer above the active one (default), add onto the active layer, or replace the active layer's content.
+- **Supprimer le fond uni** (same algorithm as the sprite importer; only offered when a flat background is detected), **Lissage** (off = crisp pixels, good for pixel art), layer name (defaults to the file name).
+- Everything is ONE undo step. Refused with a message: unreadable file, image > 8192 px, image entirely outside the sprite, locked active layer (for « add » / « replace »).
+
+Where to change things (module `src/modules/sprite-editor/layer-import/`):
+| What | File |
+|---|---|
+| Defaults, modes / destinations list, file filter, max size, zoom limits, bg tolerance | `config.ts` → `LAYER_IMPORT` |
+| Placement maths (pure, unit-tested) | `placement.ts` → `computePlacement` |
+| Drawing + commit + undo, decoding | `apply.ts` (`renderPlacement`, `commitImport`, `decodeFile`) |
+| Dialog UI | `dialog.ts` |
+| Button | `layers/panel.ts` (one line, class `li-btn`); « new layer » history step: `layers/actions.ts` → `addLayerFromCanvas` |
+
+### Example A — pixel art by default
+`LAYER_IMPORT.defaults.mode = 'original'` and `smooth: false` (already false).
+### Example B — add a mode « bottom-centre, feet on the ground »
+In `placement.ts` extend `FitMode`/`computePlacement` (a new `case`), then add `{ id: 'yourmode', label: '…' }` to `LAYER_IMPORT.modes`; add a case to `tests/layer-import.test.ts`.
+### Example C — allow bigger images
+`LAYER_IMPORT.maxSidePx = 12000` (careful: iPad canvas memory).
+### Example D — remove the button
+Delete the `btn('🖼 Image', …)` line in `layers/panel.ts`; the module stays self-contained.

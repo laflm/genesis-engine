@@ -34,6 +34,9 @@ export async function importAdapterJson(text: string): Promise<{ adapter: GameAd
   return { adapter, warnings };
 }
 
+/** Ids of the games whose adapter comes from an imported adapter.json (it replaces the bundled one). */
+export const storedAdapterIds = readIndex;
+
 /** Re-registers every stored adapter (call after registerAllGames). Broken entries are skipped. */
 export async function registerStoredAdapters(): Promise<string[]> {
   const ok: string[] = [];

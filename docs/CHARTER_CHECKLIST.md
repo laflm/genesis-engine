@@ -23,5 +23,5 @@ Source of truth: `claude/charte-genesis-arcade.md` in the GENESIS ARCADE project
 1. `npm run typecheck`
 2. `npm test` (Node only, no Python needed: CI runs it)
 3. `npm run build:local`
-4. `npm run bot` (Black Boy Go!), `npm run bot:shin` (Shin Cao Runners) and `npm run bot:levels` (Level Editor) and `npm run bot:crushers` (SYSTEM CRUSHERS v3 adapter)
+4. `npm run bot` (Black Boy Go!), `npm run bot:shin` (Shin Cao Runners) and `npm run bot:levels` (Level Editor) and `npm run bot:crushers` (SYSTEM CRUSHERS v3 adapter) and `npm run bot:sheetgrid` (sheet grid editor) and `npm run bot:content` (Content Editor forms) and `npm run bot:layerimport` (image import into a layer)
 5. Update the GUIDE and this file, zip, deliver.

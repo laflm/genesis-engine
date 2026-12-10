@@ -1,0 +1,25 @@
+{
+ "format": "bbg-content", "version": 1,
+ "items": {
+  "pizzahat": {"slot": "head", "stats": {"def": 2, "chance": 3}, "color": "#e84", "look": "cap", "price": 90, "shop": 1},
+  "megajuice": {"pot": 1, "price": 30, "effect": {"heal": 80}}
+ },
+ "enemies": {
+  "goblin": {"skin": "robot", "col": "#6a6", "base": {"str": 5, "def": 1, "spd": 4, "haste": 1, "int": 0, "acc": 0}, "hpMul": 0.5, "xp": 10, "gold": [2, 6], "drops": {"scrap": 0.5, "pizzahat": 0.05}},
+  "kingbot": {"skin": "boss", "col": "#f0f", "boss": 1, "pat": "charge", "base": {"str": 9, "def": 5, "spd": 3, "haste": 3, "int": 0, "acc": 2}, "hpMul": 5, "xp": 400, "gold": [200, 300], "drops": {"pizzahat": 1}}
+ },
+ "themes": {"candy": {"sky": {"top": "#ffccdd", "bottom": "#fff0f5"}, "buildings": {"colors": ["#ff99cc", "#cc88ff"], "windows": "#ffffff"}, "ground": {"color": "#ffe4b5"}}},
+ "levels": [
+  {"lvl": 1, "theme": "night", "stages": [{"type": "normal", "n": 6, "pool": ["robot", "citizen"]}], "boss": {"kind": "boss"}}
+ ],
+ "abilityFx": {"fire": {"tint": "#33ccff", "scale": 1.3}},
+ "titleScreen": {"background": {"theme": "night", "scroll": 15},
+  "images": [{"image": "sprites/title/example-art.png", "x": 0, "y": 0, "w": 800, "h": 450, "alpha": 1, "bob": 3, "bobSpeed": 1.5}], "hideCharactersWithImages": true,
+  "characters": [{"skin": "hero", "equip": {"weapon": "sword", "head": "cap"}, "x": 170, "y": 345, "face": 1, "scale": 1.8, "sway": 8, "swaySpeed": 1}],
+  "menu": {"buttons": {"sound": true, "fullscreen": true, "controls": true, "language": true}}},
+ "hud": {"gold": {"color": "#00ff88"}},
+ "texts": {
+  "en": {"items.pizzahat.name": "Pizza Hat", "items.megajuice.desc": "+80 HP", "levels.1.lines": ["Sweet dreams, hero.", "CHARGE!"], "ui.hello": "Hi {name}"},
+  "fr": {"items.pizzahat.name": "Chapeau pizza", "items.megajuice.desc": "+80 PV", "levels.1.lines": ["Fais de beaux rêves, héros.", "CHAAARGE !"], "ui.hello": "Salut {name}"}
+ }
+}

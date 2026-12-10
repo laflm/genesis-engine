@@ -43,6 +43,13 @@ export function addLayer(): void {
   structural(f, 'Ajouter un calque', () => { f.layers.splice(at, 0, l); });
   session.layerId = l.id; session.selectedIds.clear(); bus.emit('layers:changed');
 }
+/** New layer holding `canvas` (asset-sized), inserted just above the active layer; ONE undo step. Used by « import image ». */
+export function addLayerFromCanvas(canvas: HTMLCanvasElement, name: string): void {
+  const f = session.frame, a = session.asset; if (!f || !a) return;
+  const l = newLayer(a.w, a.h, name, canvas), at = insertIndexAbove(f.layers, session.layer);
+  structural(f, 'Importer une image', () => { f.layers.splice(at, 0, l); });
+  session.layerId = l.id; session.selectedIds.clear(); bus.emit('layers:changed'); bus.emit('pixels:changed');
+}
 export function deleteLayer(): void {
   const f = session.frame; if (!f) return;
   const sel = new Set(session.selectedLayers);

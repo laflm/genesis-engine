@@ -15,6 +15,7 @@ import { getSpriteTool, listSpriteTools, setActiveTool } from '../tools';
 import { listBrushes } from '../brushes';
 import { switcherButton } from '../../../ui/switcher';
 import { h, modal, toast } from './dom';
+import { canEditSheet, openSheetDialog } from './sheet-dialog';
 import { ALL_TAB, buildTabs, visibleTabs } from '../asset-tabs';
 import { bindShortcuts } from './shortcuts';
 
@@ -65,6 +66,7 @@ function buildShellInner(host: HTMLElement): void {
       h('button', { class: 'btn tool', title: 'Ajuster la vue (zoom + rotation)', 'aria-label': 'Ajuster la vue', onclick: () => view.fit() }, '⛶'),
       h('button', { class: 'btn tool', title: 'Remettre la vue droite (rotation à 0°). Deux doigts = pivoter ; Alt + molette sur ordinateur', 'aria-label': 'Rotation de la vue à zéro', onclick: () => view.resetRotation() }, '🧭'),
       ...(adapter.scaleReference || adapter.specs.some((x) => x.skinRef) ? [h('button', { class: `btn tool${session.showScale ? ' active' : ''}`, title: 'Fantôme : personnage transparent (à la taille du jeu, ou corps derrière un vêtement / cheveux / accessoire)', 'aria-label': 'Fantôme du personnage', 'data-action': 'scale-ghost', onclick: () => { session.showScale = !session.showScale; session.showReference = session.showScale; bus.emit('tool:changed'); bus.emit('view:changed'); } }, '🧍')] : []),
+      ...(canEditSheet() ? [h('button', { class: `btn tool${session.asset?.spec.override ? ' active' : ''}`, title: 'Grille de la feuille : taille de frame, ancre, colonnes, animations', 'aria-label': 'Grille de la feuille', 'data-action': 'sheet-grid', onclick: () => openSheetDialog() }, '⚙')] : []),
       h('button', { class: `btn tool${session.showGuides ? ' active' : ''}`, title: 'Guides (grille, ancre, zone sûre)', 'aria-label': 'Guides', onclick: () => { session.showGuides = !session.showGuides; bus.emit('tool:changed'); bus.emit('view:changed'); } }, '▦'),
       h('button', { class: `btn tool${session.moveAllLayers ? ' active' : ''}`, title: 'Déplacer : tous les calques', 'aria-label': 'Déplacer tous les calques', onclick: () => { session.moveAllLayers = !session.moveAllLayers; bus.emit('tool:changed'); } }, '⧉'));
   };
@@ -107,7 +109,7 @@ function buildShellInner(host: HTMLElement): void {
     undo.toggleAttribute('disabled', !session.history.canUndo); redo.toggleAttribute('disabled', !session.history.canRedo);
     const a = session.asset; assetBtn.textContent = a ? `${a.spec.label} · ${a.key}` : 'Choisir un sprite…';
   };
-  bus.on('history:changed', sync); bus.on('asset:selected', () => { sync(); view.resize(); view.fit(); }); bus.on('project:changed', sync);
+  bus.on('history:changed', sync); bus.on('asset:selected', () => { sync(); renderTools(); view.resize(); view.fit(); }); bus.on('project:changed', sync);
   bus.on('tool:changed', () => { renderTools(); renderOptions(); }); bus.on('toast', toast);
   const stageRo = new ResizeObserver(() => view.resize()); stageRo.observe(stage); registerDisposer(() => stageRo.disconnect());
   // Glisser-déposer de fichiers sur toute l'application.

@@ -1,4 +1,4 @@
-import type { AdapterData, AnimState, AssetSpec, CharacterDef, CharacterLayerDef, ScaleReferenceDef, SheetLayout } from '../shared/types';
+import type { AdapterData, AnimState, ContentSpec, AssetSpec, CharacterDef, CharacterLayerDef, ScaleReferenceDef, SheetLayout } from '../shared/types';
 
 /**
  * Reads a game's `genesis/adapter.json` (format "genesis-adapter", version 1, 2 or 3; v3 adds game data sections that sprite editing ignores) and turns it into AdapterData.
@@ -26,12 +26,21 @@ export interface GenesisAdapterJson {
   pack?: { format?: string; manifest?: string; installPath?: string; render2K?: { maxTextureSize?: number } };
   palette?: Record<string, string>;
   sprites: ManifestSprite[];
+  content?: { format?: string; version?: number; installPath?: string; tryUrl?: string; schema?: Record<string, unknown>; enums?: Record<string, unknown> };
   entities?: unknown; layers?: unknown[]; tints?: Record<string, string[]>; character?: unknown;
 }
 export interface ManifestResult { data: AdapterData; warnings: string[] }
 
 /** Categories drawn as animated characters appear in the "Skins" tab; everything else in "Sprites & icônes". */
 export const SKIN_CATEGORIES = ['player', 'enemy'];
+
+/** Reads the v3 `content` section (schema + enums) used by the Content Editor. Absent or malformed = no content editor. */
+function contentSpec(j: Partial<GenesisAdapterJson>): { content: ContentSpec } | Record<string, never> {
+  const c = j.content;
+  if (!c || typeof c.format !== 'string' || typeof c.version !== 'number' || !c.schema || typeof c.schema !== 'object' || !c.enums || typeof c.enums !== 'object') return {};
+  const m = /[?&]([A-Za-z0-9_]+)=/.exec(c.tryUrl ?? '');
+  return { content: { format: c.format, version: c.version, installPath: c.installPath ?? 'content/content.json', testParam: m?.[1] ?? 'content', schema: c.schema, enums: c.enums } };
+}
 
 /** Reads the v2 `layers` + `tints` sections. Unknown sprite keys are dropped with a warning; empty slots disappear. */
 function parseCharacter(j: Partial<GenesisAdapterJson>, keys: Set<string>, warnings: string[]): CharacterDef | undefined {
@@ -203,7 +212,7 @@ export function adapterFromManifest(input: unknown): ManifestResult {
     exportDir: installPath, packFile: j.pack?.manifest ?? 'pack.json', packFormat: j.pack?.format === 'bbg-pack' ? 'sections' : 'genesis-pack', palette,
     anims: {}, layerOrder: [], slots: Array.isArray(j.slots) ? j.slots.filter((x): x is string => typeof x === 'string') : [], skins: [], playerSkin: '', items: [], fixedSprites: [],
     itemSheetPrefix: 'item_', iconPrefix: 'icon_', iconSize: { w: 64, h: 64 },
-    customSpecs: specs, ...(character ? { character } : {}), ...(scaleRef ? { scaleReference: scaleRef } : {}), ...(isPosInt(maxSheet) ? { maxSheetPx: maxSheet } : {}),
+    customSpecs: specs, ...(character ? { character } : {}), ...(scaleRef ? { scaleReference: scaleRef } : {}), ...(isPosInt(maxSheet) ? { maxSheetPx: maxSheet } : {}), ...contentSpec(j),
     selectAnimation(s: AnimState): string { return s.name ?? 'idle'; },
     frameFor(anim, t, _swing, spec): number {
       const d = spec?.layout?.anims[anim];

@@ -74,6 +74,8 @@ export interface AssetSpec {
   size2K?: { fw: number; fh: number; cols: number };
   /** Frames per row when the sheet wraps onto several rows (pack.json `columns`); set on specs at 2K quality. */
   columns?: number;
+  /** True when the grid was edited in the sheet dialog (exported as `dims`/`anims` in pack.json). */
+  override?: boolean;
 }
 
 /** One slot of a layered character (adapter v2): items are alternatives, drawn in `CharacterDef.layers` order (lowest first). */
@@ -133,6 +135,15 @@ export interface LevelsConfig {
 export interface AnimState { swing: number; hit: number; vx: number; name?: string }
 
 /** Données déclaratives d'un jeu. Un nouveau jeu = un nouvel objet de ce type. */
+/** Content pack description read from an adapter's `content` section (SYSTEM CRUSHERS adapter v3): what the form editor shows. */
+export interface ContentSpec {
+  format: string; version: number; installPath: string; testParam: string;
+  /** Free-form hints per section (see engine/content-schema.ts). */
+  schema: Record<string, unknown>;
+  /** Lists of allowed values (slots, stats, themes, skins, ...; `looks` is { slot: [values] }). */
+  enums: Record<string, unknown>;
+}
+
 export interface AdapterData {
   id: string;
   name: string;
@@ -169,6 +180,8 @@ export interface AdapterData {
   scaleReference?: ScaleReferenceDef;
   /** Biggest sheet side in pixels the game accepts (adapter `pack.render2K.maxTextureSize`); export refuses larger sheets. */
   maxSheetPx?: number;
+  /** Content pack schema + enums (adapter v3): enables the Content Editor (forms). */
+  content?: ContentSpec;
   /** Sub-tabs of the asset picker. Omitted = one tab per sprite category (see sprite-editor/asset-tabs.ts). */
   assetTabs?: AssetTabDef[];
   /** Display names of character slots (second-level chips in the picker), e.g. { shoes: 'Chaussures' }. */
@@ -213,6 +226,8 @@ export interface GameAdapter extends AdapterData {
   quality?: Quality;
   /** The standard-quality adapter this one was derived from (2K adapters only). */
   base?: GameAdapter;
+  /** Per-sheet grid edits applied on this adapter (see engine/sheet-overrides.ts). */
+  sheetOverrides?: Record<string, { fw: number; fh: number; ax: number; ay: number; cols: number; rows: number; anims: Record<string, { row: number; start: number; n: number; fps: number }> }>;
   specs: AssetSpec[];
   spec(key: string): AssetSpec | undefined;
   skin(key: string): SkinDef | undefined;
@@ -227,9 +242,16 @@ export interface GameAdapter extends AdapterData {
 export interface GenesisPackJson {
   format: 'genesis-pack'; version: 1; game?: string;
   palette?: Record<string, string>;
-  sprites?: Record<string, { file: string; frameWidth?: number; frameHeight?: number; /** frames per row, only when the sheet wraps (2K) */ columns?: number }>;
+  sprites?: Record<string, { file: string; frameWidth?: number; frameHeight?: number; /** frames per row, only when the sheet wraps (2K) */ columns?: number;
+    /** Edited sheets only (sheet dialog): anchor in px and the animation table (row, frame columns, fps). */
+    anchorPx?: [number, number]; animations?: Record<string, { row: number; frames: number[]; fps: number }> }>;
 }
-export interface PackJson { sheets?: Record<string, string>; sprites?: Record<string, string> }
+export interface PackJson {
+  sheets?: Record<string, string>; sprites?: Record<string, string>;
+  /** Edited sheets only: frame grid. Union of the two shapes the game docs mention (w/h/cols/rows and fw/fh/ax/ay). */
+  dims?: Record<string, { w: number; h: number; fw: number; fh: number; ax: number; ay: number; cols: number; rows: number }>;
+  anims?: Record<string, Record<string, { row: number; start: number; n: number; frames: number[]; fps: number }>>;
+}
 
 export interface ExportFile { path: string; data: Uint8Array }
 
